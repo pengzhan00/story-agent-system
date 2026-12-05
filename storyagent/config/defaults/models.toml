@@ -573,7 +573,8 @@ provider = "h3"
 version = "FL2VA+Ref2VA"
 family = "minimax-h3"
 heavy = true
-est_memory_gib = 48
+# Conservative scheduling estimate, not a measured peak; h3 also enforces this floor before spawning.
+est_memory_gib = 88
 # MiniMax H3 Community License: territory excludes EU/UK/South Korea/USA;
 # commercial UIs must display "MiniMax H3".
 license_tag = "minimax-h3-community"

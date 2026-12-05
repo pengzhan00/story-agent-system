@@ -100,6 +100,10 @@ def test_tool_states_distinguish_missing_tool_from_missing_model(tmp_path: Path)
     assert e["tool.h3"].state is HealthState.MISSING_MODEL  # binary there, weights not
     (h3_dir).mkdir()
     (h3_dir / "model_index.json").write_text("{}")
+    assert by_name(run_checks(s, probes=NO_LLM))["tool.h3"].state is HealthState.MISSING_MODEL
+    from .adapter_kit import h3_weights
+
+    h3_weights(h3_dir)
     assert by_name(run_checks(s, probes=NO_LLM))["tool.h3"].state is HealthState.OK
     assert e["tool.cosyvoice"].state is HealthState.MISSING_MODEL and "missing_model" in e["tool.cosyvoice"].missing
     assert e["tool.lora_train"].state is HealthState.OK

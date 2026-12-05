@@ -2876,5 +2876,16 @@
   "gateway.login_installed": "Configured. The entrance starts automatically at next login.",
   "gateway.install_failed": "Could not configure login startup. Confirm you are signed in as an administrator and check local logs.",
   "gateway.manage_description": "Start or exit the backend here. Exiting waits for current work; the lightweight entrance remains available.",
-  "gateway.manage_ready": "The backend is running. Return to the app, or exit after current work finishes."
+  "gateway.manage_ready": "The backend is running. Return to the app, or exit after current work finishes.",
+  "adapter.h3.progress.loading": "Loading H3 model",
+  "adapter.h3.progress.text": "Encoding text",
+  "adapter.h3.progress.reference": "Encoding references",
+  "adapter.h3.progress.dit": "Preparing H3 transformer",
+  "adapter.h3.progress.denoise": "Generating video",
+  "adapter.h3.progress.audio": "Decoding audio",
+  "adapter.h3.progress.video": "Decoding video",
+  "adapter.h3.progress.mux": "Writing video and audio",
+  "jobevent.resource_guard": "Memory checked before starting the program",
+  "jobevent.submission_deferred": "Waiting for resources; no program started",
+  "jobevent.unsupported_input": "This engine does not use this input"
 }

@@ -21,7 +21,7 @@ it("clears selected finished workshop results and refreshes the list, leaving ac
       data = ["failed", "done", "active"].filter((id) => !removed.includes(id)).map((id) => ({
         assets: [], job: { id, kind: "image.generate", model_ref: "h3-image", slot: "main", inputs: {}, params: {},
           status: id === "active" ? "running" : id === "done" ? "completed" : "failed_validation",
-          created_at: "2026-11-15T10:53:00Z", error_code: null, progress: 0, progress_msg: "" },
+          created_at: "2026-11-15T10:53:00Z", error_code: null, progress: 0, progress_msg: id === "active" ? "adapter.h3.progress.denoise|10/40" : "" },
       }));
     }
     return { ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data) };
@@ -31,6 +31,8 @@ it("clears selected finished workshop results and refreshes the list, leaving ac
   </QueryClientProvider>);
   const selectAll = await screen.findByRole("checkbox", { name: en["web.jobs.select_page"]! });
   expect(screen.getByRole("checkbox", { name: "Select job #active" })).toBeDisabled();
+  expect(screen.getAllByText("Generating video 10/40").length).toBeGreaterThan(0);
+  expect(screen.queryByText(/adapter.h3.progress/)).not.toBeInTheDocument();
   fireEvent.click(selectAll);
   fireEvent.click(screen.getByRole("button", { name: en["web.jobs.remove_selected"]! }));
   await waitFor(() => expect(removed).toEqual(["failed", "done"]));

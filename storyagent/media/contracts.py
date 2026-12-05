@@ -14,7 +14,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from storyagent.config import Settings
 from storyagent.domain import JobStatus, MediaKind, QualityTier
-from storyagent.domain.errors import ErrorCode
+from storyagent.domain.errors import ErrorCode, WaitReason
 from storyagent.util import loads
 
 
@@ -159,6 +159,14 @@ class AssetRecord:
             version=r["version"], is_current=bool(r["is_current"]), created_at=r["created_at"],
             trashed_at=r["trashed_at"], rating=r["rating"],
         )
+
+
+class ResourceDeferred(Exception):
+    """A resource check refused submission BEFORE any external work started; safe to return to the queue."""
+
+    def __init__(self, reason: WaitReason, **details: Any) -> None:
+        super().__init__(reason.value)
+        self.reason, self.details = reason, details
 
 
 class AdapterError(Exception):

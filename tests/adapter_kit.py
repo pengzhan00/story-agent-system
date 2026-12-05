@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import json
 import math
 import struct
 import wave
@@ -77,3 +78,19 @@ def job(kind: MediaKind, model: str, inputs: dict[str, Any] | None = None, **kw:
     kw.setdefault("project_id", 1)
     kw.setdefault("tier", QualityTier.DRAFT)
     return MediaJob(kind, inputs or {}, model_ref=model, **kw)
+
+
+def h3_weights(root: Path, *, references: bool = True) -> Path:
+    """A metadata-only miniature of the native directory layout; never usable as real model weights."""
+    for variant in (("FL2VA", "Ref2VA") if references else ("FL2VA",)):
+        for component in ("transformer", "text_encoder", "video_vae/source", "audio_vae"):
+            folder = root / variant / component
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "model.safetensors").write_bytes(b"stub")
+            if component in {"transformer", "text_encoder"}:
+                (folder / "model.safetensors.index.json").write_text(json.dumps({
+                    "weight_map": {"stub": "model.safetensors"}}))
+        (root / variant / "transformer/config.json").write_text("{}")
+        (root / variant / "tokenizer").mkdir(exist_ok=True)
+        (root / variant / "tokenizer/tokenizer.json").write_text("{}")
+    return root

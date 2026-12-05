@@ -131,3 +131,15 @@ def test_a_job_waits_while_other_apps_hold_the_memory_it_needs(led: Ledger, fset
     assert not gate.allowed and gate.reason is WaitReason.SYSTEM_MEMORY
     assert can_start(big, [], fsettings, available_gib=big.est_memory_gib + 100).allowed
     assert can_start(big, [], fsettings, available_gib=None).allowed                   # unknown (not macOS): no check
+
+
+@pytest.mark.parametrize('available,allowed', [(None, False), (95.99, False), (96.0, True), (128.0, True)])
+def test_native_h3_has_a_fail_closed_floor_even_with_old_estimates(led, fsettings, available, allowed):
+    from storyagent.media.broker import required_free_gib
+
+    h3 = replace(rec(led, 'fake-heavy', 71), provider='h3', est_memory_gib=48.0)
+    assert required_free_gib(h3, fsettings) == 96.0
+    gate = can_start(h3, [], fsettings, available_gib=available)
+    assert gate.allowed is allowed
+    if not allowed:
+        assert gate.reason is WaitReason.SYSTEM_MEMORY

@@ -12,7 +12,7 @@ import { StatusChip } from "../components/StatusChip";
 import { ValueEditor } from "../components/ValueEditor";
 import { ValueView } from "../components/ValueView";
 import { WorkshopAssist } from "../components/WorkshopAssist";
-import { useT } from "../i18n";
+import { progressText, useT } from "../i18n";
 import { LicenseAlert } from "../components/LicenseAlert";
 import { PromptAssist } from "../components/PromptAssist";
 import { jobError } from "../lib/jobError";
@@ -476,9 +476,9 @@ function JobCard({
       </div>
       {active ? (
         <div className="stack">
-          <ProgressBar percent={j.status === "running" ? j.progress * 100 : 0} tone={j.status === "queued" ? "queued" : "running"} label={j.progress_msg} />
+          <ProgressBar percent={j.status === "running" ? j.progress * 100 : 0} tone={j.status === "queued" ? "queued" : "running"} label={progressText(t, j.progress_msg)} />
           <div className="row small muted">
-            <span>{waiting ? t("web.creative.waiting") : j.progress_msg ? t(j.progress_msg.startsWith("wait.") ? j.progress_msg : "web.creative.waiting") : ""}</span>
+            <span>{waiting ? t("web.creative.waiting") : progressText(t, j.progress_msg)}</span>
             {j.est_seconds ? <span>{duration(j.est_seconds)}</span> : null}
             <span className="spacer" />
             <button className="link" onClick={() => cancel.mutate(j.id)}>

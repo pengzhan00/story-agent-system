@@ -38,6 +38,7 @@ from .contracts import (
     ArtifactSpec,
     JobContext,
     JobRecord,
+    ResourceDeferred,
 )
 from .ledger import Ledger, NewAsset
 from .llm_resident import ResidentLLMProbe, build_probes
@@ -129,13 +130,15 @@ class Worker:
                 break
             policy = self.settings.llm_unload_policy
             resident = self._resident() if policy == "ask" and any(j.heavy for j in queued) else []
-            available = system_available_gib() if self.settings.runtime.get("check_system_memory", True) else None
-            if self.settings.runtime.get("check_system_memory", True):
+            check_memory = (self.settings.runtime.get("check_system_memory", True)
+                            or any(j.provider == "h3" for j in queued))
+            available = system_available_gib() if check_memory else None
+            if check_memory:
                 graph_jobs = {r[0] for r in self.db.conn.execute(
                     "SELECT job_id FROM control_nodes WHERE status='running' AND job_id IS NOT NULL")}
                 accelerated = {"demucs", "seedvc", "cosyvoice", "acestep", "drawthings", "mflux",
                                "comfy", "phosphene", "h3", "h3image"}
-                local_gpu = {j.id for j in queued if j.id in graph_jobs and
+                local_gpu = {j.id for j in queued if (j.id in graph_jobs or j.provider == "h3") and
                              (j.heavy or j.provider in accelerated) and j.provider != "fake"}
                 external = self._external_rendering() if local_gpu else set()
                 active_gpu = any(j.heavy or j.provider in accelerated for j in led.running())
@@ -341,6 +344,13 @@ class Worker:
         failed = False
         try:
             self._execute(job, work_dir, cancel_flag, lost)
+        except ResourceDeferred as e:
+            # The adapter guarantees that no process/request was started. Keep the attempt and graph recoverable.
+            stop_hb.set()
+            if not lost.is_set():
+                led.add_event(job.id, "submission_deferred", reason=e.reason.value, **e.details)
+                if led.release(job.id, self.owner):
+                    led.note_waiting(job.id, e.reason.value)
         except AdapterError as e:
             failed = True
             if not lost.is_set():
@@ -435,7 +445,9 @@ class Worker:
         # 3) start or re-attach
         ext = job.external_id
         graph_owned = self.db.conn.execute("SELECT 1 FROM control_nodes WHERE job_id=?", (job.id,)).fetchone()
-        uncertain = graph_owned and any(e["event"] == "submission_started" for e in led.events(job.id))
+        marks = [e["event"] for e in led.events(job.id)
+                 if e["event"] in {"submission_started", "submission_deferred"}]
+        uncertain = graph_owned and bool(marks) and marks[-1] == "submission_started"
         if graph_owned and ((not ext and uncertain) or (ext and not caps.supports_reattach)):
             raise AdapterError(ErrorCode.WORKER_LOST, "reconciliation_required")
         if ext and caps.supports_reattach and adapter.reattach(ext, job, ctx):

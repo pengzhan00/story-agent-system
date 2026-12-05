@@ -4,7 +4,7 @@ import type { Asset, Job, Spec } from "../api/types";
 import { put } from "../api/client";
 import { duration } from "../lib/format";
 import { mediaOfAsset } from "../lib/assets";
-import { useT } from "../i18n";
+import { progressText, useT } from "../i18n";
 import { jobError } from "../lib/jobError";
 import { ErrorNote } from "./ErrorNote";
 import { JobId } from "./JobId";
@@ -155,11 +155,11 @@ export function Candidates({ spec, assets, jobs, onAdopt, adopting, onTrash, onP
         <div key={j.id} className="job-live">
           <div className="row">
             <StatusChip status={j.status} group="status" />
-            <span className="small muted">{j.progress_msg || t("web.creative.waiting")}</span>
+            <span className="small muted">{progressText(t, j.progress_msg) || t("web.creative.waiting")}</span>
             <span className="spacer" />
             <span className="small">{j.status === "running" ? `${Math.round(j.progress * 100)}%` : "0%"}</span>
           </div>
-          <ProgressBar percent={j.status === "running" ? j.progress * 100 : 0} tone={j.status === "queued" ? "queued" : "running"} label={j.progress_msg} />
+          <ProgressBar percent={j.status === "running" ? j.progress * 100 : 0} tone={j.status === "queued" ? "queued" : "running"} label={progressText(t, j.progress_msg)} />
         </div>
       ))}
       {failed.map((j) => (

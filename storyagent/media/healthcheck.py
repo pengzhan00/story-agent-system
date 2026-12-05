@@ -98,10 +98,12 @@ def _check_tools(settings: Settings, run: Runner) -> list[Entry]:
             state, miss = HealthState.OK, []
         out.append(Entry(f"tool.{name}", "tool", state, detail, tuple(miss)))
 
+    from .adapters.h3 import missing_weights
+
     entry(
         "h3",
         [] if _exists(tp("h3", "binary"), executable=True) else ["h3 binary"],
-        [] if _exists((tp("h3", "model_dir") or Path("/nonexistent")) / "model_index.json") else ["MiniMax-H3 weights"],
+        missing_weights(tp("h3", "model_dir")),
     )
     h3i_models = tp("h3image", "model_dir")
     h3i_parts = ("diffusion_models", "text_encoders", "vae", "tokenizer.json")

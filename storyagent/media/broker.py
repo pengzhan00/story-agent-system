@@ -26,6 +26,12 @@ from .contracts import JobRecord
 log = logging.getLogger(__name__)
 
 
+def required_free_gib(job: JobRecord, settings: Settings) -> float:
+    """Native H3 loads a large staged encoder/DiT; old 48-GiB catalogue estimates cannot weaken its safety floor."""
+    floor = 88.0 if job.provider == "h3" else 0.0
+    return max(job.est_memory_gib, floor) + float(settings.runtime.get("memory_headroom_gib", 8))
+
+
 @dataclass(frozen=True)
 class Gate:
     allowed: bool
@@ -102,8 +108,10 @@ def can_start(
         if sum(1 for r in running if _remote(r, settings)) >= int(settings.runtime.get("max_remote_jobs", 4)):
             return Gate(False, WaitReason.LIGHT_LIMIT)
         return Gate(True)
-    headroom = float(settings.runtime.get("memory_headroom_gib", 8))
-    if available_gib is not None and job.est_memory_gib and job.est_memory_gib + headroom > available_gib:
+    required = required_free_gib(job, settings)
+    if job.provider == "h3" and available_gib is None:
+        return Gate(False, WaitReason.SYSTEM_MEMORY)
+    if available_gib is not None and (job.est_memory_gib or job.provider == "h3") and required > available_gib:
         return Gate(False, WaitReason.SYSTEM_MEMORY)       # other apps hold the memory it needs: wait, do not swap
     cap = int(settings.runtime.get("max_concurrent_jobs", 0))
     if cap and sum(1 for r in running if not _remote(r, settings)) >= cap:       # a strictly linear queue (cap 1)
