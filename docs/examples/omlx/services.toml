@@ -1,0 +1,5 @@
+# Optional local infrastructure; no [launch.omlx], no automatic server startup.
+[services.omlx]
+url = "http://127.0.0.1:8399"
+health_path = "/v1/models"
+enabled = true

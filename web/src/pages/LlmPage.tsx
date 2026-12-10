@@ -18,6 +18,9 @@ function Backends({ backends }: { backends: LlmBackend[] }) {
             <strong className="mono">{b.name}</strong>
             <span className="muted small">{b.url}</span>
             <span className={`chip chip-${b.state === "ok" ? "completed" : "stale"}`}>{t(`web.llm.state.${b.state}`)}</span>
+            {b.configured_models?.length ? (
+              <span className="muted small">{t("web.llm.configured_models", { models: b.configured_models.join(", ") })}</span>
+            ) : null}
             {b.state === "ok" ? (
               <span className="muted small">{b.models.length ? t("web.llm.models_count", { n: b.models.length }) : t("web.llm.no_models")}</span>
             ) : null}
@@ -34,7 +37,11 @@ function RoleRow({ role, backends, projectId }: { role: LlmRole; backends: LlmBa
   const reset = useResetLlmRole(projectId);
   const test = useTestLlm();
   const [custom, setCustom] = useState("");
-  const options = backends.filter((b) => b.state === "ok").flatMap((b) => b.models.map((m) => ({ backend: b.name, model: m })));
+  const options = backends.filter((b) => b.state !== "disabled").flatMap((b) =>
+    [...new Set([...b.models, ...(b.configured_models ?? [])])].map((m) => ({
+      backend: b.name, model: m, declared: !b.models.includes(m),
+    })),
+  );
   const current = `${role.backend}|${role.model}`;
   const known = options.some((o) => `${o.backend}|${o.model}` === current);
   const choose = (value: string) => {
@@ -53,7 +60,7 @@ function RoleRow({ role, backends, projectId }: { role: LlmRole; backends: LlmBa
           {!known ? <option value={CUSTOM}>{`${role.model} (${role.backend})`}</option> : null}
           {options.map((o) => (
             <option key={`${o.backend}|${o.model}`} value={`${o.backend}|${o.model}`}>
-              {backends.length > 1 ? `${o.model} · ${o.backend}` : o.model}
+              {backends.length > 1 ? `${o.model} · ${o.backend}` : o.model}{o.declared ? ` · ${t("web.llm.on_demand")}` : ""}
             </option>
           ))}
         </select>

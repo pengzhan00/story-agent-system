@@ -72,3 +72,5 @@ A project can switch compliance off or on regardless of the global value; unspec
 `[runtime] allow_remote`(默认 false;项目设置 `allow_remote` 覆盖)、`max_remote_jobs`(默认 4)。云端模型条目与适配器配置见 `docs/CLOUD.md`。
 
 接入你自己的工具(ComfyUI 工作流、命令行、HTTP 服务、插件):见 [CONNECTORS.md](CONNECTORS.md)。
+
+The optional [oMLX/Qwen4 local default profile](examples/omlx/README.md) documents declared model catalogs, lazy loading and the one-time local inventory rescan boundary.

@@ -1,0 +1,52 @@
+# Local opt-in profile: inference loads the selected model lazily in oMLX. Saving this file does not load it.
+[llm.backends.omlx]
+kind = "openai_compat"
+service = "omlx"
+configured_models = ["Qwen4-35B-A3B-Uncensored-oQ6e-mtp"]
+[llm.backends.omlx.chat_template_kwargs]
+enable_thinking = false
+
+[llm.roles.default]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+
+[llm.roles.director]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+
+[llm.roles.writer]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+
+[llm.roles.reviewer]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+
+[llm.roles.translator]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+
+[llm.roles.character]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+
+[llm.roles.scene]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+
+[llm.roles.sound]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+
+[llm.roles.composer]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+
+[llm.roles.prompter]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+
+[llm.roles.knowledge]
+backend = "omlx"
+model = "Qwen4-35B-A3B-Uncensored-oQ6e-mtp"
+

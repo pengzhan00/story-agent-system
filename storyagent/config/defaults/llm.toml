@@ -14,6 +14,15 @@ keep_alive = "30s"
 kind = "llamacpp"
 service = "llamacpp"
 
+# OpenAI-compatible oMLX infrastructure. Declared models are an offline catalog, not live availability.
+# No role points here by default. Enabling services.omlx permits calls that can load a model.
+[llm.backends.omlx]
+kind = "openai_compat"
+service = "omlx"
+configured_models = ["Qwen4-35B-A3B-Uncensored-oQ6e-mtp"]
+[llm.backends.omlx.chat_template_kwargs]
+enable_thinking = false
+
 # Installed locally (2026-10-21): gemma4:31b, gpt-oss-20b. Point a role at any other model/backend in your own
 # llm.toml, e.g. a fast MoE for the structural roles once it is pulled. `storyagent llm check` lists what is missing.
 # gpt-oss-20b was tried for the default role (2026-10-21, 5 structured Chinese character requests): 2 of 5 put the

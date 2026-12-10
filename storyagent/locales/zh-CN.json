@@ -2887,5 +2887,11 @@
   "adapter.h3.progress.mux": "正在写入音视频",
   "jobevent.resource_guard": "启动程序前检查内存",
   "jobevent.submission_deferred": "等待资源，尚未启动程序",
-  "jobevent.unsupported_input": "此引擎不使用该输入"
+  "jobevent.unsupported_input": "此引擎不使用该输入",
+  "llm.error.backend_disabled": "语言模型后端“{backend}”已停用。",
+  "llm.error.backend_disabled.remediation": "需要使用时先明确启用对应服务，再选择角色或测试推理。",
+  "api.error.llm_backend_disabled": "语言模型后端已停用",
+  "api.error.llm_backend_disabled.remediation": "推理前需启用对应服务；停用的后端不会加载模型。",
+  "web.llm.configured_models": "已登记（尚未验证运行）：{models}",
+  "web.llm.on_demand": "已登记，生成时按需加载"
 }

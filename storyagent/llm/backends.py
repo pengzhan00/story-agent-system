@@ -145,6 +145,9 @@ class OpenAICompatClient:
         messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
         payload: dict[str, Any] = {"model": model, "messages": messages, "temperature": temperature,
                                    "max_tokens": max_tokens, "stream": False}
+        template = self.options.get("chat_template_kwargs")
+        if template:
+            payload["chat_template_kwargs"] = dict(template)
         if schema is not None:
             payload["response_format"] = {"type": "json_schema",
                                           "json_schema": {"name": "output", "strict": False, "schema": schema}}

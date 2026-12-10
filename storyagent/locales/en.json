@@ -2887,5 +2887,11 @@
   "adapter.h3.progress.mux": "Writing video and audio",
   "jobevent.resource_guard": "Memory checked before starting the program",
   "jobevent.submission_deferred": "Waiting for resources; no program started",
-  "jobevent.unsupported_input": "This engine does not use this input"
+  "jobevent.unsupported_input": "This engine does not use this input",
+  "llm.error.backend_disabled": "The language model backend “{backend}” is disabled.",
+  "llm.error.backend_disabled.remediation": "Enable its service deliberately before choosing a role or testing inference.",
+  "api.error.llm_backend_disabled": "The language model backend is disabled",
+  "api.error.llm_backend_disabled.remediation": "Enable the configured service before making inference requests; parked backends never load models.",
+  "web.llm.configured_models": "Registered (not runtime verified): {models}",
+  "web.llm.on_demand": "Registered; loads on inference"
 }

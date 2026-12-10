@@ -696,6 +696,11 @@ def _build_llm(
             if not url:
                 raise ConfigError(f"llm backend {name!r}: needs `service` or `url`")
         options = {k: v for k, v in spec.items() if k not in ("kind", "service", "url")}
+        declared = options.get("configured_models", [])
+        if not isinstance(declared, list) or any(not isinstance(m, str) or not m.strip() for m in declared):
+            raise ConfigError(f"llm backend {name!r}: configured_models must be a list of non-empty model IDs")
+        if not isinstance(options.get("chat_template_kwargs", {}), dict):
+            raise ConfigError(f"llm backend {name!r}: chat_template_kwargs must be a table")
         backends[name] = LLMBackend(name, kind, url, service, options)
     roles: dict[str, LLMRole] = {}
     for name, spec in raw.get("llm", {}).get("roles", {}).items():

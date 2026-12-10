@@ -34,6 +34,12 @@ url = "http://127.0.0.1:8080"
 health_path = "/health"
 enabled = false
 
+# oMLX is registered for optional use. Parked: no probes, launches or inference until explicitly enabled.
+[services.omlx]
+url = "http://127.0.0.1:8399"
+health_path = "/v1/models"
+enabled = false
+
 # How the launch screen starts a service ("Start" button, `storyagent ops launch`). Only services listed here can be
 # started from the system; the rest (llamacpp) are probed only. The command is an argv list
 # (no shell), run detached with its output in <home>/logs/launch_<name>.log. Nothing is ever stopped or killed.

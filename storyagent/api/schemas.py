@@ -1577,6 +1577,8 @@ class AssetRating(BaseModel):
 
 
 class LlmBackendOut(Strict):
+    configured_models: list[str] = Field(
+        default_factory=list, description="Offline declarations, not live availability")
     name: str
     kind: str
     url: str

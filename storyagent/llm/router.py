@@ -64,10 +64,13 @@ class LLMRouter:
 
     # -- plumbing -----------------------------------------------------------------------------
     def client(self, backend: str) -> LLMBackendClient:
+        spec = self.settings.llm_backends.get(backend)
+        if spec is None:
+            raise LLMError("no_backend", f"unknown LLM backend {backend!r}", backend=backend)
+        service = self.settings.services.get(spec.service) if spec.service else None
+        if service is not None and not service.enabled:
+            raise LLMError("backend_disabled", f"LLM backend {backend!r} is disabled", backend=backend)
         if backend not in self._clients:
-            spec = self.settings.llm_backends.get(backend)
-            if spec is None:
-                raise LLMError("no_backend", f"unknown LLM backend {backend!r}", backend=backend)
             self._clients[backend] = build_client(spec)
         return self._clients[backend]
 

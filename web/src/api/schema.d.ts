@@ -4932,6 +4932,11 @@ export interface components {
         };
         /** LlmBackendOut */
         LlmBackendOut: {
+            /**
+             * Configured Models
+             * @description Offline declarations, not live availability
+             */
+            configured_models: string[];
             /** Error */
             error: string;
             /** Kind */

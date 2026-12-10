@@ -3383,6 +3383,14 @@
       },
       "LlmBackendOut": {
         "properties": {
+          "configured_models": {
+            "description": "Offline declarations, not live availability",
+            "items": {
+              "type": "string"
+            },
+            "title": "Configured Models",
+            "type": "array"
+          },
           "error": {
             "title": "Error",
             "type": "string"
@@ -3413,6 +3421,7 @@
           }
         },
         "required": [
+          "configured_models",
           "name",
           "kind",
           "url",

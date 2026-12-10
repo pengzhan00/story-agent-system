@@ -38,23 +38,27 @@ def _scope(project_id: int | None) -> str:
 
 def _llm_error(exc: LLMError) -> ApiError:
     code = {"unreachable": "llm_unreachable", "timeout": "llm_unreachable", "model_missing": "llm_model_missing",
-            "no_backend": "llm_unknown_backend"}.get(exc.code, "llm_failed")
-    return ApiError(502, code, exc.message)
+            "no_backend": "llm_unknown_backend", "backend_disabled": "llm_backend_disabled"}.get(exc.code, "llm_failed")
+    return ApiError(409 if exc.code == "backend_disabled" else 502, code, exc.message)
 
 
 def _backends(request: Request, router_: LLMRouter) -> list[LlmBackendOut]:
     settings = ctx_of(request).settings
     out: list[LlmBackendOut] = []
     for name, spec in settings.llm_backends.items():
+        declared = list(spec.options.get("configured_models", []))
         svc = settings.services.get(spec.service) if spec.service else None
         if svc is not None and not svc.enabled:
-            out.append(LlmBackendOut(name=name, kind=spec.kind, url=spec.url, state="disabled", models=[], error=""))
+            out.append(LlmBackendOut(name=name, kind=spec.kind, url=spec.url,
+                                     configured_models=declared, state="disabled", models=[], error=""))
             continue
         try:
             models = sorted(router_.available(name, refresh=True))
-            out.append(LlmBackendOut(name=name, kind=spec.kind, url=spec.url, state="ok", models=models, error=""))
+            out.append(LlmBackendOut(name=name, kind=spec.kind, url=spec.url,
+                                     configured_models=declared, state="ok", models=models, error=""))
         except LLMError as exc:
-            out.append(LlmBackendOut(name=name, kind=spec.kind, url=spec.url, state="unreachable", models=[],
+            out.append(LlmBackendOut(name=name, kind=spec.kind, url=spec.url,
+                                     configured_models=declared, state="unreachable", models=[],
                                      error=exc.message))
     return out
 
@@ -103,7 +107,8 @@ def set_role(role: str, body: LlmRoleSet, request: Request) -> LlmOut:
         have = router_.available(body.backend, refresh=True)
     except LLMError:
         have = []                                   # the backend is down: accept the name, the run will say
-    if have and model not in have:
+    declared = ctx.settings.llm_backends[body.backend].options.get("configured_models", [])
+    if have and model not in have and model not in declared:
         raise ApiError(422, "llm_model_not_installed", model)
     overrides.put(ctx.db, _scope(body.project_id), role, body.backend, model)
     return llm_state(request, body.project_id)
