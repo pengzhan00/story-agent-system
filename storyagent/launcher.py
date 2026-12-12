@@ -173,6 +173,18 @@ class Launcher:
         self._record_path(name).write_text(json.dumps(rec), "utf-8")
         return self.status(name)
 
+    def ensure_running(self, name: str, *, poll_interval: float = 0.5) -> ServiceState:
+        """Start ``name`` when it is down and wait until it answers (used for ``auto_start = true`` services)."""
+        st = self.status(name)
+        if st.state in ("running", "probe_only", "disabled"):
+            return st
+        if st.state != "starting":
+            st = self.start(name)
+        while st.state == "starting":
+            time.sleep(poll_interval)
+            st = self.status(name)
+        return st
+
     def start_all(self) -> list[tuple[str, str, str]]:
         """Start every ``bulk`` service that is not up. Returns ``(name, outcome, detail)``; one failure does not
         stop the others."""

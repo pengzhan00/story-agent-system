@@ -262,3 +262,54 @@ def test_swap_usage_is_read_from_sysctl_text() -> None:
     got = parse_swapusage("total = 34816.00M  used = 34035.06M  free = 780.94M  (encrypted)")
     assert got is not None and round(got[0]) == 34 and round(got[1]) == 33
     assert parse_swapusage("nonsense") is None
+
+
+def test_ensure_running_starts_and_waits_until_ready(
+        fsettings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    from storyagent.launcher import ServiceState
+
+    states = iter([
+        ServiceState("ollama", "http://127.0.0.1:11434", "stopped", True, True),
+        ServiceState("ollama", "http://127.0.0.1:11434", "starting", True, True, pid=99),
+        ServiceState("ollama", "http://127.0.0.1:11434", "running", True, True),
+    ])
+    started: list[str] = []
+    monkeypatch.setattr(Launcher, "status", lambda self, name: next(states))
+    monkeypatch.setattr(Launcher, "start", lambda self, name: (started.append(name), self.status(name))[1])
+
+    st = Launcher(fsettings).ensure_running("ollama", poll_interval=0.0)
+    assert started == ["ollama"] and st.state == "running"
+
+
+def test_llm_router_auto_starts_service_on_chat_only(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from storyagent.launcher import ServiceState
+    from storyagent.llm import LLMRouter
+    from storyagent.llm.backends import ChatResult
+
+    home = tmp_path / "home"
+    (home / "config").mkdir(parents=True)
+    (home / "config" / "services.toml").write_text(
+        '[services.omlx]\nurl = "http://127.0.0.1:8399"\nhealth_path = "/v1/models"\nenabled = true\n'
+        '[launch.omlx]\nargv = ["python3", "-V"]\nbulk = false\nstop = "port"\nauto_start = true\n')
+    (home / "config" / "llm.toml").write_text(
+        '[llm.roles.prompter]\nbackend = "omlx"\nmodel = "demo-model"\n')
+    settings = load_settings({"STORY_AGENT_HOME": str(home)})
+    ensured: list[str] = []
+    monkeypatch.setattr(Launcher, "ensure_running",
+                        lambda self, name, poll_interval=0.5: (ensured.append(name), ServiceState(
+                            name, "http://127.0.0.1:8399", "running", True, False, True))[1])
+
+    class FakeClient:
+        name = "omlx"
+
+        def list_models(self) -> list[str]:
+            return ["demo-model"]
+
+        def chat(self, model: str, system: str, prompt: str, **_kw: Any) -> ChatResult:
+            return ChatResult('{"ok":true}', model)
+
+    router = LLMRouter(settings, clients={"omlx": FakeClient()})
+    assert router.available("omlx") == ["demo-model"] and ensured == []
+    res = router.chat("prompter", "hello")
+    assert res.text == '{"ok":true}' and ensured == ["omlx"]

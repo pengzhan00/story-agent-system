@@ -186,7 +186,20 @@ class LLMRouter:
         backend, model_name, params = self.resolve(role, model, project_id, rating)
         self.check_local(backend, project_id, rating)
         merged = {"temperature": 0.7, "max_tokens": 4096, **params, **opts}
-        res = self.client(backend).chat(
+        client = self.client(backend)
+        spec = self.settings.llm_backends.get(backend)
+        if spec is not None and spec.service and self.settings.launch.get(spec.service, {}).get("auto_start"):
+            from storyagent.launcher import Launcher, LaunchError
+
+            try:
+                st = Launcher(self.settings).ensure_running(spec.service)
+            except LaunchError as exc:
+                raise LLMError("unreachable", f"cannot start {spec.service}: {exc.detail or exc.code}",
+                               backend=backend, service=spec.service) from exc
+            if st.state == "failed":
+                raise LLMError("unreachable", f"{spec.service} failed to start: {st.detail}",
+                               backend=backend, service=spec.service)
+        res = client.chat(
             model_name, system, prompt, temperature=float(merged["temperature"]),
             max_tokens=int(merged["max_tokens"]), num_ctx=merged.get("num_ctx"), schema=schema,
             timeout=merged.get("timeout"),
