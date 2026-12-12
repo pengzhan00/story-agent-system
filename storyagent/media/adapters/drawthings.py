@@ -47,13 +47,40 @@ from ._http import ServiceClient, clean
 
 _RENAME = {"guidance": "guidance_scale"}
 _ALLOWED = {"width", "height", "steps", "guidance_scale", "sampler", "shift", "strength", "clip_skip", "loras"}
+
+# Draw Things validates ``sampler`` against a closed list and rejects anything else with HTTP 422
+# ("Invalid value for sampler (options: ...)"). Names are case- and space-sensitive: "Euler A" is not a
+# member, while "Euler a" and "Euler A Trailing" are. Read off the installed app on 2026-12-12; a quick way
+# to re-read it is to post a deliberately bogus name (validation runs before the model loads):
+# ``curl -s -X POST http://127.0.0.1:7860/sdapi/v1/txt2img -d '{"prompt":"x","sampler":"__probe__"}'``.
+SAMPLERS: tuple[str, ...] = (
+    "DPM++ 2M Karras", "Euler a", "DDIM", "PLMS", "DPM++ SDE Karras", "UniPC", "LCM",
+    "Euler A Substep", "DPM++ SDE Substep", "TCD", "Euler A Trailing", "DPM++ SDE Trailing",
+    "DPM++ 2M AYS", "Euler A AYS", "DPM++ SDE AYS", "DPM++ 2M Trailing", "DDIM Trailing",
+    "UniPC Trailing", "UniPC AYS", "TCD Trailing",
+)
+
+
+def suggest_sampler(value: object) -> str | None:
+    """The closest Draw Things spelling for ``value``, for error messages only.
+
+    Nothing is rewritten: "Euler A" and "Euler a" are different samplers, so silently folding one onto the
+    other would change what was asked for. We name the candidate and let the caller decide.
+    """
+    text = str(value or "").strip().casefold()
+    if not text:
+        return None
+    for name in SAMPLERS:
+        if name.casefold() == text:
+            return name
+    return None
 _VIDEO = MediaKind.VIDEO_GENERATE
 SCHEMA: dict[str, dict[str, Any]] = {
     "width": {"type": "int", "min": 64, "max": 4096},
     "height": {"type": "int", "min": 64, "max": 4096},
     "steps": {"type": "int", "min": 1, "max": 200},
     "guidance": {"type": "float", "min": 0, "max": 30},
-    "sampler": {"type": "str"},
+    "sampler": {"type": "str", "choices": list(SAMPLERS)},
     "shift": {"type": "float", "min": 0, "max": 20},
     "strength": {"type": "float", "min": 0, "max": 1},
     "clip_skip": {"type": "int", "min": 1, "max": 12},
@@ -104,6 +131,17 @@ class DrawThingsAdapter(AdapterBase):
         issues: list[ValidationIssue] = []
         if not str(job.inputs.get("prompt", "")).strip():
             issues.append(ValidationIssue(ErrorCode.INVALID_INPUT, "a prompt is required", {"detail": "prompt empty"}))
+        sampler = job.params.get("sampler")
+        if sampler is not None and str(sampler) not in SAMPLERS:
+            # Draw Things answers an unknown sampler with a bare 422 that hides the list behind 300 chars
+            # in the caller's log, so fail here with the whole list and a candidate spelling.
+            hint = suggest_sampler(sampler)
+            issues.append(ValidationIssue(
+                ErrorCode.INVALID_PARAMS,
+                f"sampler {sampler!r} is not one of Draw Things' samplers"
+                + (f"; did you mean {hint!r}?" if hint else ""),
+                {"detail": "sampler: one of " + ", ".join(SAMPLERS)},
+            ))
         refs = job.inputs.get("refs", [])
         if len(refs) > 1 or (job.kind is MediaKind.IMAGE_EDIT and len(refs) != 1):
             issues.append(ValidationIssue(ErrorCode.INVALID_INPUT, "the HTTP API supports one reference image",

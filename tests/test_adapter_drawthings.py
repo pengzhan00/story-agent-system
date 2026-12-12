@@ -12,7 +12,7 @@ from storyagent.db import Database, migrate
 from storyagent.domain import JobStatus, MediaKind
 from storyagent.domain.errors import ErrorCode
 from storyagent.media.adapters._http import ServiceClient
-from storyagent.media.adapters.drawthings import DrawThingsAdapter
+from storyagent.media.adapters.drawthings import SAMPLERS, DrawThingsAdapter, suggest_sampler
 from storyagent.media.contracts import HealthState
 from storyagent.projects import ProjectStateError, ProjectStore
 
@@ -107,6 +107,32 @@ def test_the_lustify_sampling_values_reach_the_request(tmp_path: Path, server: F
     body = next(q.json for q in server.requests if q.path == "/sdapi/v1/txt2img")
     assert (body["width"], body["height"], body["steps"], body["shift"]) == (704, 1280, 28, 3)
     assert body["sampler"] == "Euler A Trailing" and body["guidance_embed"] == 3.5 and "guidance_scale" not in body
+
+
+def test_the_sampler_choices_are_draw_things_own_names(tmp_path: Path, server: FakeServer) -> None:
+    _, adapter = rig(tmp_path, server)
+    choices = adapter.capabilities().param_schema["sampler"]["choices"]
+    assert choices == list(SAMPLERS)
+    assert "Euler a" in choices and "Euler A Trailing" in choices      # Draw Things' spelling, capital A
+    assert "Euler A" not in choices                                     # the name that produced the 422
+
+
+@pytest.mark.parametrize("name", ["Euler A", "euler", "DPM++ 2M", "Euler-A Trailing"])
+def test_a_sampler_draw_things_does_not_know_never_reaches_the_app(
+    tmp_path: Path, server: FakeServer, name: str
+) -> None:
+    r, _ = rig(tmp_path, server)
+    rec, assets = r.run(job(MediaKind.IMAGE_GENERATE, "dt-test", {"prompt": "x"}, params={"sampler": name}))
+    assert rec.error_code == ErrorCode.INVALID_PARAMS.value and not assets
+    assert not any(q.path.startswith("/sdapi") for q in server.requests)
+
+
+def test_suggest_sampler_names_a_candidate_and_never_rewrites() -> None:
+    # "Euler A" produced a real 422; "Euler a" is the sampler it was probably meant to be — but the two are
+    # different samplers, so the helper only suggests, and an exact name stays untouched.
+    assert suggest_sampler("Euler A") == "Euler a"
+    assert suggest_sampler("euler a trailing") == "Euler A Trailing"
+    assert suggest_sampler("nonsense") is None and suggest_sampler("") is None and suggest_sampler(None) is None
 
 
 def test_health_and_a_stopped_app(tmp_path: Path, server: FakeServer) -> None:
