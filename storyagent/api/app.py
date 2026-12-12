@@ -138,8 +138,7 @@ def create_app(settings: Settings | None = None, *, loader: Callable[[], Setting
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.ctx = build_context(settings)
-        auth = app.state.ctx.auth
-        app.state.updater = Updater(settings, audit=lambda action, by, detail: auth.audit(
+        app.state.updater = Updater(settings, audit=lambda action, by, detail: app.state.ctx.auth.audit(
             action, actor=by or "local", detail=detail))
         app.state.updater.forget_restart()          # a restart request that is still here is the one that brought us up
         app.state.exit_code = 0

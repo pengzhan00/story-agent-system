@@ -103,7 +103,7 @@ class Backend:
             authorized = self.authorize(headers)
             if authorized >= 300:
                 return authorized
-            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
+            conn: http.client.HTTPConnection | None = None
             try:
                 # The API authenticates the browser cookie/token and verifies admin rights. Never bypass it.
                 forwarded = {k: v for k, v in headers.items()
@@ -124,7 +124,8 @@ class Backend:
                 self.stop_file.unlink(missing_ok=True)
                 return 502
             finally:
-                conn.close()
+                if conn is not None:
+                    conn.close()
 
     def authorize(self, headers: dict[str, str]) -> int:
         if not self.port:

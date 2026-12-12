@@ -24,6 +24,10 @@ def reload_now(app: FastAPI, loader: Callable[[], Settings]) -> str:
     try:
         settings = loader()
         app.state.ctx = build_context(settings)
+        updater = getattr(app.state, "updater", None)
+        if updater is not None and not updater.busy():
+            updater.settings = settings
+            updater.cfg = settings.update
         app.state.seen = fingerprint(settings.config_dir)
         app.state.reload_error = ""
         log.info("configuration reloaded")

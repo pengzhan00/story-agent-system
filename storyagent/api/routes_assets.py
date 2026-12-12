@@ -70,8 +70,11 @@ def asset_mask(asset_id: str, request: Request) -> FileResponse:
     asset = ctx.ledger.get_asset(asset_id)
     if not ctx.settings.content.policy(asset.rating).mask_ui:
         raise ApiError(404, "not_found", asset_id)
+    path = home_file(ctx.settings.home, asset.path)
+    if path is None:
+        raise ApiError(404, "not_found", "asset path outside the data home")
     cache = ctx.settings.home / "cache" / "mask" / f"{asset.id}.jpg"
-    if not mask_thumbnail(ctx.settings, ctx.settings.home / asset.path, cache):
+    if not mask_thumbnail(ctx.settings, path, cache):
         raise ApiError(404, "not_found", asset_id)
     return FileResponse(cache, media_type="image/jpeg", content_disposition_type="inline")
 

@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from storyagent.config import Settings
+from storyagent.util import home_file
 
 from .contracts import AssetRecord
 from .ledger import Ledger, LedgerError
@@ -58,7 +59,9 @@ class Resolver:
     def _asset_path(self, asset: AssetRecord, ref: str) -> str:
         if asset.trashed_at:
             raise RefError(f"{ref}: the asset is in the trash")
-        path = self.settings.home / asset.path
+        path = home_file(self.settings.home, asset.path)
+        if path is None:
+            raise RefError(f"{ref}: asset path outside the data home")
         if not path.is_file():
             raise RefError(f"{ref}: file is missing ({asset.path})")
         return str(path)
