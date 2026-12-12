@@ -62,6 +62,27 @@ def job_rating(settings: Settings, project_rating_: str, model_ref: str) -> str:
     return settings.content.higher(project_rating_, model_rating(settings, model_ref))
 
 
+RATING_CHOICE = "content_rating"   # job param: the rating the operator picked for this one run
+
+
+def rating_choice(settings: Settings, project_rating_: str, derived: str,
+                  params: Mapping[str, Any]) -> tuple[str, ValidationIssue | None]:
+    """The operator's own pick for this run (``params.content_rating``), applied to a job's derived rating.
+
+    Picking may raise the rating *and* lower it again — a model that defaults to restricted can still be asked for a
+    general picture. It can never go below the job's own project, so a restricted project cannot produce general
+    material. An unknown name changes nothing and comes back as an issue rather than falling back silently.
+    """
+    wanted = str(params.get(RATING_CHOICE) or "").strip()
+    if not wanted:
+        return derived, None
+    if not settings.content.known(wanted):
+        return derived, ValidationIssue(
+            ErrorCode.INVALID_PARAMS, f"content_rating {wanted!r} is not a known rating",
+            {"detail": "content_rating: one of " + ", ".join(sorted(settings.content.ratings))})
+    return settings.content.higher(wanted, project_rating_), None
+
+
 def digest_text(text: str) -> str:
     """What the model-call log keeps instead of a restricted prompt."""
     return f"sha256:{hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]} ({len(text)} chars)"

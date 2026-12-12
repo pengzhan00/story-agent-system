@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useContentStatus } from "../api/content";
 import { useJobActions, useMeta } from "../api/hooks";
 import type { Asset, Job, WorkshopField, WorkshopHistoryItem, WorkshopKind, WorkshopModule } from "../api/types";
 import { type Step, useWorkshop, useWorkshopActions, useWorkshopHistory, useWorkshopParams } from "../api/workshop";
@@ -327,6 +328,7 @@ function KindPanel({
   const [count, setCount] = useState(1);
   const [note, setNote] = useState("");
   const q = useWorkshopParams(kind.kind, model, tier);
+  const ratings = useContentStatus().data?.ratings ?? [];
   useEffect(() => {
     if (q.data) setParams({ ...q.data.effective });
   }, [q.data]);
@@ -396,6 +398,25 @@ function KindPanel({
             suggestions={Object.keys(q.data?.schema ?? {})}
             onAdd={(k, v) => setParams({ ...params, [k]: v })}
           />
+          <label className="row small" title={t("web.workshop.rating_hint")}>
+            <span className="muted">{t("web.workshop.rating")}</span>
+            <select
+              value={String(params.content_rating ?? "")}
+              onChange={(e) => {
+                const next = { ...params };
+                if (e.target.value) next.content_rating = e.target.value;
+                else delete next.content_rating;
+                setParams(next);
+              }}
+            >
+              <option value="">{t("web.workshop.rating_default")}</option>
+              {ratings.map((r) => (
+                <option key={r.name} value={r.name} disabled={!r.allowed}>
+                  {t(r.label_key || r.name)}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="row">
             <button
               type="button"

@@ -47,7 +47,9 @@ def check(
     settings: Settings, db: Database, ledger: Ledger, adapter: Adapter, resolver: Resolver, job: JobRecord,
     work_dir: Path, *, project_settings: Mapping[str, Any], project_rating: str, log: Log = quiet,
 ) -> Checked:
-    rating = content.job_rating(settings, project_rating, job.model_ref)
+    # the operator may pick the rating for this run (see content.rating_choice); a project's own rating stays a floor
+    rating, rating_issue = content.rating_choice(
+        settings, project_rating, content.job_rating(settings, project_rating, job.model_ref), job.params)
     try:  # asset:/library: references become plain paths; adapters never see them
         inputs, params, resolved = resolver.resolve(job.inputs, job.params)
     except RefError as exc:
@@ -60,6 +62,8 @@ def check(
             rating = settings.content.higher(rating, ledger.get_asset(aid).rating)
     ctx = JobContext(settings, job, work_dir, log, project_settings)
     issues = compliance.check_job(settings, job, project_settings)
+    if rating_issue is not None:
+        issues.append(rating_issue)
     issues += compliance.check_remote(settings, job, project_settings)
     notice = compliance.license_notice(settings, job, project_settings)
     if notice:
@@ -68,7 +72,8 @@ def check(
     picked = settings.models.get(job.model_ref)
     if picked is not None:
         issues += language_issues(picked.prompt_language, job.kind.value, job.inputs)
-    p_issues, warnings = validate_params(job.params, adapter.capabilities().param_schema,
+    adapter_params = {k: v for k, v in job.params.items() if k != content.RATING_CHOICE}   # ours, not the model's
+    p_issues, warnings = validate_params(adapter_params, adapter.capabilities().param_schema,
                                          strict=settings.strict_params)
     issues += p_issues + adapter.validate(job, ctx)
     for w in warnings:

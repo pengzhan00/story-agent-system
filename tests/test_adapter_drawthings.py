@@ -127,6 +127,16 @@ def test_a_sampler_draw_things_does_not_know_never_reaches_the_app(
     assert not any(q.path.startswith("/sdapi") for q in server.requests)
 
 
+def test_the_rating_pick_is_ours_and_never_reaches_draw_things(tmp_path: Path, server: FakeServer) -> None:
+    """params.content_rating steers the asset's rating; Draw Things must not see an unknown field."""
+    r, _ = rig(tmp_path, server)
+    rec, assets = r.run(job(MediaKind.IMAGE_GENERATE, "dt-test", {"prompt": "x"},
+                            params={"content_rating": "restricted"}))
+    assert rec.status is JobStatus.COMPLETED and assets
+    body = next(q.json for q in server.requests if q.path == "/sdapi/v1/txt2img")
+    assert "content_rating" not in body
+
+
 def test_suggest_sampler_names_a_candidate_and_never_rewrites() -> None:
     # "Euler A" produced a real 422; "Euler a" is the sampler it was probably meant to be — but the two are
     # different samplers, so the helper only suggests, and an exact name stays untouched.
