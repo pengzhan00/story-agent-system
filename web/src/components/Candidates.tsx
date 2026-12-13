@@ -72,7 +72,7 @@ function TextPreview({ asset, src, onSaved }: { asset: Asset; src: string; onSav
 }
 
 /** A restricted take while locked: the blurred thumbnail the server keeps (or a plain tile when there is none). */
-function MaskedPreview({ asset }: { asset: Asset }) {
+export function MaskedPreview({ asset }: { asset: Asset }) {
   const t = useT();
   const [broken, setBroken] = useState(false);
   return (
