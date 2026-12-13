@@ -148,6 +148,7 @@ function AssetCard({
   const restricted = asset.rating === restrictedName;
   const setRating = (rating: string) => rate.mutate({ id: asset.id, rating });
   const [filing, setFiling] = useState(false);
+  const [open, setOpen] = useState(false);
   const cat = categoryOf(asset);
   const targets = targetsFor(modules ?? [], mediaOfAsset(asset));
   const model = (asset.provenance?.["model"] as { ref?: string } | undefined)?.ref ?? "";
@@ -168,53 +169,62 @@ function AssetCard({
         {asset.duration_sec ? <span>{duration(asset.duration_sec)}</span> : null}
         {asset.width && asset.height ? <span>{`${asset.width}×${asset.height}`}</span> : null}
       </div>
-      <RefLine id={asset.id} named={named} media={mediaOfAsset(asset)} />
-      {targets.length > 0 ? (
-        <div className="row small">
-          <span className="muted">{t("web.workshop.use_as")}</span>
-          {targets.map((tg) => (
-            <Link key={`${tg.module}${tg.kind}`} className="chip chip-button" to={`/workshop?use=${tg.module}:${tg.kind}:${tg.field}:${asset.id}`}>
-              {`${t(`workshop.module.${tg.module}`)} · ${t(`media.kind.${tg.kind}`)}`}
-            </Link>
-          ))}
-        </div>
-      ) : null}
-      {cat === "story" || cat === "script" || asset.kind === "upload.text" ? <MakeProject assetId={asset.id} /> : null}
       <div className="row small">
-        <button className="link" onClick={() => setFiling(!filing)}>
-          {t("web.library.file_as")}
+        <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? t("web.library.hide_details") : t("web.library.show_details")}
         </button>
-        <button
-          className="link"
-          disabled={rate.isPending || (restricted && !canRestore)}
-          title={restricted && !canRestore ? t("web.library.rate_open_hint") : undefined}
-          onClick={() => setRating(restricted ? openName : restrictedName)}
-        >
-          {restricted ? t("web.library.rate_open") : t("web.library.rate_restricted")}
-        </button>
-        <span className="spacer" />
-        <button
-          className="link"
-          disabled={trash.isPending}
-          onClick={() => {
-            if (window.confirm(t("web.library.trash_confirm"))) trash.mutate(asset.id);
-          }}
-        >
-          {t("web.library.trash")}
-        </button>
-        {!asset.is_current ? (
-          <button
-            className="link"
-            disabled={purge.isPending}
-            onClick={() => {
-              if (window.confirm(t("web.creative.purge_confirm"))) purge.mutate(asset.id);
-            }}
-          >
-            {t("web.creative.purge")}
-          </button>
-        ) : null}
       </div>
-      {filing ? <FileAs asset={asset} roles={roles} onDone={() => setFiling(false)} /> : null}
+      {open ? (
+        <>
+          <RefLine id={asset.id} named={named} media={mediaOfAsset(asset)} />
+          {targets.length > 0 ? (
+            <div className="row small">
+              <span className="muted">{t("web.workshop.use_as")}</span>
+              {targets.map((tg) => (
+                <Link key={`${tg.module}${tg.kind}`} className="chip chip-button" to={`/workshop?use=${tg.module}:${tg.kind}:${tg.field}:${asset.id}`}>
+                  {`${t(`workshop.module.${tg.module}`)} · ${t(`media.kind.${tg.kind}`)}`}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          {cat === "story" || cat === "script" || asset.kind === "upload.text" ? <MakeProject assetId={asset.id} /> : null}
+          <div className="row small">
+            <button className="link" onClick={() => setFiling(!filing)}>
+              {t("web.library.file_as")}
+            </button>
+            <button
+              className="link"
+              disabled={rate.isPending || (restricted && !canRestore)}
+              title={restricted && !canRestore ? t("web.library.rate_open_hint") : undefined}
+              onClick={() => setRating(restricted ? openName : restrictedName)}
+            >
+              {restricted ? t("web.library.rate_open") : t("web.library.rate_restricted")}
+            </button>
+            <span className="spacer" />
+            <button
+              className="link"
+              disabled={trash.isPending}
+              onClick={() => {
+                if (window.confirm(t("web.library.trash_confirm"))) trash.mutate(asset.id);
+              }}
+            >
+              {t("web.library.trash")}
+            </button>
+            {!asset.is_current ? (
+              <button
+                className="link"
+                disabled={purge.isPending}
+                onClick={() => {
+                  if (window.confirm(t("web.creative.purge_confirm"))) purge.mutate(asset.id);
+                }}
+              >
+                {t("web.creative.purge")}
+              </button>
+            ) : null}
+          </div>
+          {filing ? <FileAs asset={asset} roles={roles} onDone={() => setFiling(false)} /> : null}
+        </>
+      ) : null}
       <ErrorNote error={trash.error ?? rate.error} />
     </li>
   );
