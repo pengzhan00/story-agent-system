@@ -71,7 +71,7 @@ def test_rating_refuses_an_unknown_rating_a_taken_place_and_a_missing_vault(
     assert (s.home / asset2.path).read_bytes() == b"y" and ledger2.get_asset(asset2.id).rating == "general"
 
 
-def test_the_rating_route_moves_the_file_needs_the_unlock_and_is_audited(
+def test_the_rating_route_hides_without_the_unlock_and_reveals_with_it(
         rclient: TestClient, rsettings: Settings) -> None:  # noqa: F811
     pid = rclient.post("/api/projects", json={"name": "Open"}).json()["id"]
     up = rclient.post(f"/api/projects/{pid}/uploads", params={"filename": "face.png"}, content=b"png")
@@ -79,20 +79,25 @@ def test_the_rating_route_moves_the_file_needs_the_unlock_and_is_audited(
     asset = up.json()
     assert asset["rating"] == "general"
 
-    locked = rclient.put(f"/api/assets/{asset['id']}/rating", json={"rating": "restricted"})
-    assert locked.status_code == 403 and locked.json()["error"]["code"] == "content_locked"
-    assert rclient.get(f"/api/assets/{asset['id']}").json()["rating"] == "general"
+    # Hiding (to a more restricted rating) only takes the file out of sight, so a locked session may do it.
+    hide = rclient.put(f"/api/assets/{asset['id']}/rating", json={"rating": "restricted"})
+    assert hide.status_code == 200 and hide.json()["rating"] == "restricted"
+    assert hide.json()["locked"] is True and hide.json()["path"] == ""
+    row = Database(rsettings.db_path).conn.execute(
+        "SELECT rating, path FROM media_assets WHERE id=?", (asset["id"],)).fetchone()
+    assert row[0] == "restricted" and row[1].startswith("vault/")
+
+    # Revealing it again needs the unlock: the file may not be seen while locked.
+    blocked = rclient.put(f"/api/assets/{asset['id']}/rating", json={"rating": "general"})
+    assert blocked.status_code == 403 and blocked.json()["error"]["code"] == "content_locked"
 
     assert unlock(rclient).status_code == 200
     bad = rclient.put(f"/api/assets/{asset['id']}/rating", json={"rating": "nonsense"})
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "content_invalid"
-    assert rclient.get(f"/api/assets/{asset['id']}").json()["rating"] == "general"
-    done = rclient.put(f"/api/assets/{asset['id']}/rating", json={"rating": "restricted"})
-    assert done.status_code == 200 and done.json()["rating"] == "restricted"
-    assert done.json()["path"].startswith("vault/")
+    reveal = rclient.put(f"/api/assets/{asset['id']}/rating", json={"rating": "general"})
+    assert reveal.status_code == 200 and reveal.json()["rating"] == "general"
+    assert not reveal.json()["path"].startswith("vault/")
     assert rclient.get(f"/api/assets/{asset['id']}/file").content == b"png"
-    back = rclient.put(f"/api/assets/{asset['id']}/rating", json={"rating": "general"})
-    assert back.json()["rating"] == "general" and not back.json()["path"].startswith("vault/")
     rows = Database(rsettings.db_path).conn.execute(
         "SELECT detail FROM audit_log WHERE action='content.rate' ORDER BY id").fetchall()
     assert [(json.loads(r["detail"])["from"], json.loads(r["detail"])["to"]) for r in rows] == [

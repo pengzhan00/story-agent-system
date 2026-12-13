@@ -108,12 +108,17 @@ def edit_text_asset(asset_id: str, body: TextEdit, request: Request) -> AssetOut
 @router.put("/assets/{asset_id}/rating", response_model=AssetOut)
 def rate_one_asset(asset_id: str, body: AssetRating, request: Request) -> AssetOut:
     """Set the rating of one asset by hand (nothing is rated by its model or plan). The file moves between the
-    vault and the open folders when the ratings keep files in different places. Needs to be allowed to see both
-    ratings (unlocked for a restricted one); written to the audit trail."""
+    vault and the open folders when the ratings keep files in different places. Moving an asset to a *more* restricted
+    rating only takes it out of sight, so a locked session may do that; revealing it again (a lower rating) needs the
+    unlock and the age of both ratings. Written to the audit trail."""
     ctx = ctx_of(request)
     old = ctx.ledger.get_asset(asset_id)
     require_viewable(request, old.rating, old.project_id, what=old.id)
-    require_viewable(request, body.rating, old.project_id, what=old.id)
+    content = ctx.settings.content
+    hiding = (content.known(body.rating) and body.rating != old.rating
+              and content.higher(old.rating, body.rating) == body.rating)
+    if not hiding:
+        require_viewable(request, body.rating, old.project_id, what=old.id)
     new = rate_asset(ctx.settings, ctx.ledger, asset_id, body.rating)
     if new.rating != old.rating:
         user = request.scope.get("state", {}).get("user")

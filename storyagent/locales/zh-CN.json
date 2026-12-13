@@ -2043,7 +2043,7 @@
   "web.library.remove_confirm": "移除 {ref}?使用这个名称的任务之后将找不到它。",
   "web.library.rate_restricted": "标为受限",
   "web.library.rate_open": "恢复公开",
-  "web.library.rate_restricted_hint": "先解锁受限内容,才能把这张标为受限",
+  "web.library.rate_open_hint": "先解锁受限内容,才能恢复公开",
   "web.library.how_title": "怎么用(在别处调用)",
   "web.library.how_intro": "每个条目都有 ID。任何需要文件的输入里,都可以写引用来代替路径;后台执行任务时自动解析,并把用到的确切文件记录在任务里。",
   "web.library.how.input": "工坊的表单里:直接填写或粘贴引用,或点卡片上的「用作…」",

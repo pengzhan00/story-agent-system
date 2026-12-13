@@ -130,7 +130,7 @@ function FileAs({ asset, roles, onDone }: { asset: Asset; roles: string[]; onDon
 }
 
 function AssetCard({
-  asset, source, named, roles, modules, selected, onToggleSelect, restrictedName, openName, canRestrict,
+  asset, source, named, roles, modules, selected, onToggleSelect, restrictedName, openName, canRestore,
 }: {
   asset: Asset;
   source: string;
@@ -141,7 +141,7 @@ function AssetCard({
   onToggleSelect: (id: string) => void;
   restrictedName: string;
   openName: string;
-  canRestrict: boolean;
+  canRestore: boolean;
 }) {
   const t = useT();
   const { trash, purge, rate } = useLibraryActions();
@@ -186,8 +186,8 @@ function AssetCard({
         </button>
         <button
           className="link"
-          disabled={rate.isPending || (!restricted && !canRestrict)}
-          title={!restricted && !canRestrict ? t("web.library.rate_restricted_hint") : undefined}
+          disabled={rate.isPending || (restricted && !canRestore)}
+          title={restricted && !canRestore ? t("web.library.rate_open_hint") : undefined}
           onClick={() => setRating(restricted ? openName : restrictedName)}
         >
           {restricted ? t("web.library.rate_open") : t("web.library.rate_restricted")}
@@ -326,13 +326,13 @@ export function LibraryPage() {
   const roles = useLibraryRoles();
   const projects = useProjects();
   const shop = useWorkshop();
-  // One button per asset marks it restricted (into the vault) or open again. A restricted rating can only be set by a
-  // caller who may see it now: the content lock must be unlocked and the caller's age must reach that rating.
+  // One button per asset marks it restricted (into the vault) or open again. Hiding (to a more restricted rating) is
+  // allowed while locked; revealing it again needs an unlocked session, since the old restricted file may not be seen.
   const status = useContentStatus();
   const restrictedPolicy = (status.data?.ratings ?? []).find((r) => r.restricted);
   const restrictedName = restrictedPolicy?.name ?? "restricted";
   const openName = status.data?.default_rating ?? "general";
-  const canRestrict = Boolean(status.data?.unlocked && restrictedPolicy?.allowed);
+  const canRestore = Boolean(status.data?.unlocked);
   const [tab, setTab] = useState<string>("all");
   const [scope, setScope] = useState<string>("");
   const [q, setQ] = useState("");
@@ -480,7 +480,7 @@ export function LibraryPage() {
       ) : (
         <ul className="grid">
           {shown.map((a) => (
-            <AssetCard key={a.id} asset={a} source={projectName(a.project_id)} named={namedBy(a.id)} roles={roles.data ?? []} modules={shop.data} selected={selected.has(a.id)} onToggleSelect={toggleSelect} restrictedName={restrictedName} openName={openName} canRestrict={canRestrict} />
+            <AssetCard key={a.id} asset={a} source={projectName(a.project_id)} named={namedBy(a.id)} roles={roles.data ?? []} modules={shop.data} selected={selected.has(a.id)} onToggleSelect={toggleSelect} restrictedName={restrictedName} openName={openName} canRestore={canRestore} />
           ))}
         </ul>
       )}
