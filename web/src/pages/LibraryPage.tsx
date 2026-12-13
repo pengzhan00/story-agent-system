@@ -5,6 +5,7 @@ import { useScripts } from "../api/scripts";
 import { useAllAssets, useLibraryActions, useLibraryItems, useLibraryRoles, useTrashedAssets } from "../api/library";
 import type { Asset, LibraryItem } from "../api/types";
 import { useWorkshop } from "../api/workshop";
+import { useContentStatus } from "../api/content";
 import { AssetPreview } from "../components/Candidates";
 import { ErrorNote } from "../components/ErrorNote";
 import { AdoptToShot } from "../components/AdoptToShot";
@@ -129,7 +130,7 @@ function FileAs({ asset, roles, onDone }: { asset: Asset; roles: string[]; onDon
 }
 
 function AssetCard({
-  asset, source, named, roles, modules, selected, onToggleSelect,
+  asset, source, named, roles, modules, selected, onToggleSelect, restrictedName, openName, canRestrict,
 }: {
   asset: Asset;
   source: string;
@@ -138,9 +139,14 @@ function AssetCard({
   modules: ReturnType<typeof useWorkshop>["data"];
   selected: boolean;
   onToggleSelect: (id: string) => void;
+  restrictedName: string;
+  openName: string;
+  canRestrict: boolean;
 }) {
   const t = useT();
-  const { trash, purge } = useLibraryActions();
+  const { trash, purge, rate } = useLibraryActions();
+  const restricted = asset.rating === restrictedName;
+  const setRating = (rating: string) => rate.mutate({ id: asset.id, rating });
   const [filing, setFiling] = useState(false);
   const cat = categoryOf(asset);
   const targets = targetsFor(modules ?? [], mediaOfAsset(asset));
@@ -150,6 +156,7 @@ function AssetCard({
       <div className="row">
         <input type="checkbox" aria-label={t("web.library.select")} checked={selected} onChange={() => onToggleSelect(asset.id)} />
         <span className="chip">{t(`library.cat.${cat}`)}</span>
+        {restricted ? <span className="chip">{t("web.content.badge")}</span> : null}
         <span className="muted small">{source}</span>
         <span className="spacer" />
         <span className="muted small">{asset.created_at.replace("T", " ").slice(0, 16)}</span>
@@ -177,6 +184,14 @@ function AssetCard({
         <button className="link" onClick={() => setFiling(!filing)}>
           {t("web.library.file_as")}
         </button>
+        <button
+          className="link"
+          disabled={rate.isPending || (!restricted && !canRestrict)}
+          title={!restricted && !canRestrict ? t("web.library.rate_restricted_hint") : undefined}
+          onClick={() => setRating(restricted ? openName : restrictedName)}
+        >
+          {restricted ? t("web.library.rate_open") : t("web.library.rate_restricted")}
+        </button>
         <span className="spacer" />
         <button
           className="link"
@@ -200,7 +215,7 @@ function AssetCard({
         ) : null}
       </div>
       {filing ? <FileAs asset={asset} roles={roles} onDone={() => setFiling(false)} /> : null}
-      <ErrorNote error={trash.error} />
+      <ErrorNote error={trash.error ?? rate.error} />
     </li>
   );
 }
@@ -311,6 +326,13 @@ export function LibraryPage() {
   const roles = useLibraryRoles();
   const projects = useProjects();
   const shop = useWorkshop();
+  // One button per asset marks it restricted (into the vault) or open again. A restricted rating can only be set by a
+  // caller who may see it now: the content lock must be unlocked and the caller's age must reach that rating.
+  const status = useContentStatus();
+  const restrictedPolicy = (status.data?.ratings ?? []).find((r) => r.restricted);
+  const restrictedName = restrictedPolicy?.name ?? "restricted";
+  const openName = status.data?.default_rating ?? "general";
+  const canRestrict = Boolean(status.data?.unlocked && restrictedPolicy?.allowed);
   const [tab, setTab] = useState<string>("all");
   const [scope, setScope] = useState<string>("");
   const [q, setQ] = useState("");
@@ -458,7 +480,7 @@ export function LibraryPage() {
       ) : (
         <ul className="grid">
           {shown.map((a) => (
-            <AssetCard key={a.id} asset={a} source={projectName(a.project_id)} named={namedBy(a.id)} roles={roles.data ?? []} modules={shop.data} selected={selected.has(a.id)} onToggleSelect={toggleSelect} />
+            <AssetCard key={a.id} asset={a} source={projectName(a.project_id)} named={namedBy(a.id)} roles={roles.data ?? []} modules={shop.data} selected={selected.has(a.id)} onToggleSelect={toggleSelect} restrictedName={restrictedName} openName={openName} canRestrict={canRestrict} />
           ))}
         </ul>
       )}

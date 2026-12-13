@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, del, post } from "./client";
+import { api, del, post, put } from "./client";
 import type { Asset, LibraryItem } from "./types";
 
 const LIVE_MS = 4000;
@@ -39,6 +39,12 @@ export function useLibraryActions() {
     }),
     remove: useMutation({ mutationFn: (id: string) => del(`/api/library/${id}`), onSuccess: refresh }),
     trash: useMutation({ mutationFn: (id: string) => post<Asset>(`/api/assets/${id}/trash`), onSuccess: refresh }),
+    // Mark one asset restricted (moves it into the vault) or take it back to the open rating. The server needs an
+    // unlocked session to accept a restricted rating; a locked caller gets 403 ``content_locked``.
+    rate: useMutation({
+      mutationFn: (b: { id: string; rating: string }) => put<Asset>(`/api/assets/${b.id}/rating`, { rating: b.rating }),
+      onSuccess: refresh,
+    }),
     restore: useMutation({ mutationFn: (id: string) => post<Asset>(`/api/assets/${id}/restore`), onSuccess: refresh }),
     purge: useMutation({ mutationFn: (id: string) => post<Asset>(`/api/assets/${id}/purge`), onSuccess: refresh }),
     // Batch: one call per id (the single-asset endpoints exercise the same guards). Each id is processed and the
