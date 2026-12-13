@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useProjects } from "../api/hooks";
 import { useScripts } from "../api/scripts";
@@ -6,7 +6,8 @@ import { useAllAssets, useLibraryActions, useLibraryItems, useLibraryRoles, useT
 import type { Asset, LibraryItem } from "../api/types";
 import { useWorkshop } from "../api/workshop";
 import { useContentStatus } from "../api/content";
-import { AssetPreview, MaskedPreview } from "../components/Candidates";
+import { AssetPreview } from "../components/Candidates";
+import { useReveal } from "../components/ContentReveal";
 import { ErrorNote } from "../components/ErrorNote";
 import { AdoptToShot } from "../components/AdoptToShot";
 import { MakeProject } from "../components/MakeProject";
@@ -131,7 +132,6 @@ function FileAs({ asset, roles, onDone }: { asset: Asset; roles: string[]; onDon
 
 function AssetCard({
   asset, source, named, roles, modules, selected, onToggleSelect, restrictedName, openName, canRestore,
-  maskable, revealedHere, canReveal, onReveal, onHide,
 }: {
   asset: Asset;
   source: string;
@@ -143,16 +143,13 @@ function AssetCard({
   restrictedName: string;
   openName: string;
   canRestore: boolean;
-  maskable: boolean;
-  revealedHere: boolean;
-  canReveal: boolean;
-  onReveal: () => void;
-  onHide: () => void;
 }) {
   const t = useT();
   const { trash, purge, rate } = useLibraryActions();
+  const { unlocked, maskedName, revealed, hide } = useReveal();
   const restricted = asset.rating === restrictedName;
-  const masked = maskable && !(revealedHere && canReveal);
+  const maskable = maskedName !== null && asset.rating === maskedName;
+  const shownHere = maskable && unlocked && revealed.has(asset.id);
   const setRating = (rating: string) => rate.mutate({ id: asset.id, rating });
   const [filing, setFiling] = useState(false);
   const [open, setOpen] = useState(false);
@@ -169,7 +166,7 @@ function AssetCard({
         <span className="spacer" />
         <span className="muted small">{asset.created_at.replace("T", " ").slice(0, 16)}</span>
       </div>
-      {masked ? <MaskedPreview asset={asset} /> : <AssetPreview asset={asset} />}
+      <AssetPreview asset={asset} />
       <div className="row small muted">
         {model ? <span>{model}</span> : null}
         {asset.metadata?.["seed"] !== undefined ? <span>{t("web.creative.seed_n", { seed: String(asset.metadata["seed"]) })}</span> : null}
@@ -180,9 +177,9 @@ function AssetCard({
         <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? t("web.library.hide_details") : t("web.library.show_details")}
         </button>
-        {maskable && canReveal ? (
-          <button className="link" onClick={() => (revealedHere ? onHide() : onReveal())}>
-            {revealedHere ? t("web.content.hide") : t("web.content.reveal")}
+        {shownHere ? (
+          <button className="link" onClick={() => hide(asset.id)}>
+            {t("web.content.hide")}
           </button>
         ) : null}
       </div>
@@ -355,19 +352,8 @@ export function LibraryPage() {
   const restrictedName = restrictedPolicy?.name ?? "restricted";
   const openName = status.data?.default_rating ?? "general";
   const canRestore = Boolean(status.data?.unlocked);
-  const maskedName = (status.data?.ratings ?? []).find((r) => r.mask_ui)?.name ?? "restricted";
-  const canReveal = Boolean(status.data?.unlocked);
   // Restricted previews stay blurred until each one is opened on purpose, even while the session is unlocked.
-  const [revealed, setRevealed] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    setRevealed(new Set());
-  }, [canReveal]);
-  const revealMany = (ids: string[]) => setRevealed((prev) => new Set([...prev, ...ids]));
-  const hideOne = (id: string) => setRevealed((prev) => {
-    const next = new Set(prev);
-    next.delete(id);
-    return next;
-  });
+  const { unlocked, maskedName, revealed, revealMany, hideAll } = useReveal();
   const [tab, setTab] = useState<string>("all");
   const [scope, setScope] = useState<string>("");
   const [q, setQ] = useState("");
@@ -447,13 +433,13 @@ export function LibraryPage() {
           <button className="link" onClick={toggleAll}>
             {selCount === shown.length ? t("web.library.unselect_all") : t("web.library.select_all")}
           </button>
-          {canReveal && hiddenShown.length > 0 ? (
+          {unlocked && hiddenShown.length > 0 ? (
             <button className="link" onClick={() => revealMany(hiddenShown.map((a) => a.id))}>
               {t("web.content.reveal_all", { n: hiddenShown.length })}
             </button>
           ) : null}
-          {canReveal && revealedShown.length > 0 ? (
-            <button className="link" onClick={() => setRevealed(new Set())}>
+          {unlocked && revealedShown.length > 0 ? (
+            <button className="link" onClick={hideAll}>
               {t("web.content.hide_all")}
             </button>
           ) : null}
@@ -528,7 +514,7 @@ export function LibraryPage() {
       ) : (
         <ul className="grid">
           {shown.map((a) => (
-            <AssetCard key={a.id} asset={a} source={projectName(a.project_id)} named={namedBy(a.id)} roles={roles.data ?? []} modules={shop.data} selected={selected.has(a.id)} onToggleSelect={toggleSelect} restrictedName={restrictedName} openName={openName} canRestore={canRestore} maskable={a.rating === maskedName} revealedHere={revealed.has(a.id)} canReveal={canReveal} onReveal={() => revealMany([a.id])} onHide={() => hideOne(a.id)} />
+            <AssetCard key={a.id} asset={a} source={projectName(a.project_id)} named={namedBy(a.id)} roles={roles.data ?? []} modules={shop.data} selected={selected.has(a.id)} onToggleSelect={toggleSelect} restrictedName={restrictedName} openName={openName} canRestore={canRestore} />
           ))}
         </ul>
       )}

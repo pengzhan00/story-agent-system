@@ -12,6 +12,7 @@ import { MediaLightbox } from "./MediaLightbox";
 import { ProgressBar } from "./ProgressBar";
 import { PromptAssist } from "./PromptAssist";
 import { StatusChip } from "./StatusChip";
+import { useReveal } from "./ContentReveal";
 
 /** A written text (story, script, transcript): shown in full, editable (saved as a new version of the same slot), with
  * the AI suggestion / translation beside it and a link to the file. */
@@ -71,14 +72,22 @@ function TextPreview({ asset, src, onSaved }: { asset: Asset; src: string; onSav
   );
 }
 
-/** A restricted take while locked: the blurred thumbnail the server keeps (or a plain tile when there is none). */
-export function MaskedPreview({ asset }: { asset: Asset }) {
+/** A restricted take while it is not opened on purpose: the blurred thumbnail the server keeps (or a plain tile when
+ * there is none), and, while the content lock is open, the button that opens just this one. */
+export function MaskedPreview({ asset, onReveal }: { asset: Asset; onReveal?: () => void }) {
   const t = useT();
   const [broken, setBroken] = useState(false);
   return (
-    <div className="masked" role="img" aria-label={t("web.content.masked")}>
-      {broken ? null : <img className="preview" src={`/api/assets/${asset.id}/mask`} alt="" loading="lazy" onError={() => setBroken(true)} />}
+    <div className="masked">
+      <div role="img" aria-label={t("web.content.masked")}>
+        {broken ? null : <img className="preview" src={`/api/assets/${asset.id}/mask`} alt="" loading="lazy" onError={() => setBroken(true)} />}
+      </div>
       <span className="small muted">{t("web.content.masked")}</span>
+      {onReveal ? (
+        <button type="button" className="link" onClick={onReveal}>
+          {t("web.content.reveal")}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -109,7 +118,13 @@ function Zoomable({ asset, src, kind }: { asset: Asset; src: string; kind: "imag
 export function AssetPreview({ asset, onSaved }: { asset: Asset; onSaved?: (a: Asset) => void }) {
   const src = `/api/assets/${asset.id}/file`;
   const media = mediaOfAsset(asset);
-  if (asset.locked) return <MaskedPreview asset={asset} />;
+  const { unlocked, maskedName, revealed, reveal } = useReveal();
+  const maskable = maskedName !== null && asset.rating === maskedName;
+  // Hidden by the lock, or restricted and not opened on purpose yet: the blurred tile (with a reveal button while
+  // the lock is open). Every preview on every page goes through here, so the rule is the same everywhere.
+  if (asset.locked || (maskable && !(unlocked && revealed.has(asset.id)))) {
+    return <MaskedPreview asset={asset} onReveal={maskable && unlocked ? () => reveal(asset.id) : undefined} />;
+  }
   if (media === "image") return <Zoomable asset={asset} src={src} kind="image" />;
   if (media === "video") return <Zoomable asset={asset} src={src} kind="video" />;
   if (media === "audio") return <audio className="audio" src={src} controls preload="none" />;
