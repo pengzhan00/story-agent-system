@@ -148,14 +148,21 @@ export function LaunchPage() {
           {data.issues.length === 0 ? (
             <p className="muted">{t("web.launch.no_issues")}</p>
           ) : (
-            <ul className="issue-list">
-              {data.issues.map((i) => (
-                <li key={i.name}>
-                  <span className={`chip chip-${i.required ? "failed" : "stale"}`}>{i.label}</span>{" "}
-                  <span className="strong">{i.name}</span> <span className="muted small">{i.detail}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="stack small">
+              <ul className="issue-list">
+                {data.issues.map((i) => (
+                  <li key={i.name}>
+                    <span className={`chip chip-${i.required ? "failed" : "stale"}`}>{i.label}</span>{" "}
+                    <span className="strong">{i.name}</span> <span className="muted small">{i.detail}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="row">
+                <Link className="button small" to="/setup">
+                  {t("web.nav.setup")}
+                </Link>
+              </div>
+            </div>
           )}
         </>
       ) : null}
