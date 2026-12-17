@@ -425,6 +425,20 @@ class Worker:
 
             log_event("resource_snapshot", snapshot=memory_snapshot())
 
+        if job.provider in s.services and s.launch.get(job.provider, {}).get("auto_start"):
+            from storyagent.launcher import Launcher, LaunchError
+
+            try:
+                st = Launcher(s).ensure_running(job.provider)
+            except LaunchError as exc:
+                raise AdapterError(ErrorCode.SERVICE_UNREACHABLE,
+                                   f"cannot start {job.provider}: {exc.detail or exc.code}",
+                                   service=job.provider) from exc
+            if st.state == "failed":
+                raise AdapterError(ErrorCode.SERVICE_UNREACHABLE,
+                                   f"{job.provider} failed to start: {st.detail}",
+                                   service=job.provider)
+
         # 1) gates: references, compliance, content, parameters, the adapter's own validation (media/gate.py; the
         #    look ahead of a run asks the same function before anything is queued)
         checked = gate.check(s, self.db, led, adapter, self.resolver, job, work_dir,

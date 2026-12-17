@@ -84,6 +84,14 @@ needs = ["base", "hub"]
 rec_ram_gib = 48
 [capabilities.drawthings]
 needs = ["base"]
+[capabilities.omlx]
+needs = ["base"]
+rec_ram_gib = 48
+min_ram_gib = 32
+[capabilities.h3image]
+needs = ["base"]
+rec_ram_gib = 32
+min_ram_gib = 24
 
 # -- profiles ---------------------------------------------------------------------------------------------------------
 [profiles.story]
@@ -676,3 +684,59 @@ names = ["Draw Things.app"]
 kind = "manual"
 note_key = "setup.step.drawthings"
 show = "App Store > Draw Things; then Settings > Advanced > API Server"
+
+# -- optional: oMLX (OpenAI-compatible MLX LLM server) ------------------------------------------------------------------
+[components.omlx]
+capability = "omlx"
+size_gib = 0.5
+license = "Apache-2.0"
+url = "https://github.com/jundot/omlx"
+health = ["omlx"]
+after = ["uv"]
+[[components.omlx.detect]]
+kind = "path"
+ref = "raw:~/venvs/omlx/bin/omlx"
+is = "exec"
+[[components.omlx.detect]]
+kind = "path"
+ref = "raw:~/models/omlx-serve"
+is = "dir"
+[[components.omlx.steps]]
+kind = "command"
+argv = ["uv", "venv", "--python", "3.12", "{raw:~/venvs/omlx}"]
+[[components.omlx.steps]]
+kind = "command"
+argv = ["uv", "pip", "install", "--python", "{raw:~/venvs/omlx}/bin/python", "omlx"]
+[[components.omlx.steps]]
+kind = "manual"
+note_key = "setup.step.omlx_models"
+show = "mkdir -p ~/models/omlx-serve  # place or symlink MLX model directories here"
+
+# -- optional: H3-Image (MLX) -----------------------------------------------------------------------------------------
+[components.h3image_runtime]
+capability = "h3image"
+size_gib = 0.2
+license = "Apache-2.0"
+health = ["tool.h3image"]
+after = ["uv"]
+[[components.h3image_runtime.detect]]
+kind = "path"
+ref = "tool:h3image.binary"
+is = "exec"
+[[components.h3image_runtime.steps]]
+kind = "manual"
+note_key = "setup.step.h3image_runtime"
+show = "{tool:h3image.binary}"
+
+[components.h3image_weights]
+capability = "h3image"
+size_gib = 24.0
+after = ["h3image_runtime"]
+[[components.h3image_weights.detect]]
+kind = "path"
+ref = "tool:h3image.model_dir"
+is = "dir"
+[[components.h3image_weights.steps]]
+kind = "manual"
+note_key = "setup.step.h3image_weights"
+show = "{tool:h3image.model_dir}"

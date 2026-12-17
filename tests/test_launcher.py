@@ -334,3 +334,38 @@ def test_launch_report_probes_each_llm_backend_once(
         r = c.get("/api/launch")
         assert r.status_code == 200
         assert calls == 1
+
+
+def test_worker_auto_starts_media_service_on_job(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from storyagent.db import Database, migrate
+    from storyagent.domain import MediaKind
+    from storyagent.launcher import ServiceState
+    from storyagent.media.adapters.fake import FakeAdapter
+    from storyagent.media.contracts import MediaJob
+    from storyagent.media.ledger import Ledger
+    from storyagent.media.registry import AdapterRegistry
+    from storyagent.media.worker import Worker
+
+    home = tmp_path / "home"
+    (home / "config").mkdir(parents=True)
+    (home / "config" / "services.toml").write_text(
+        '[services.fake]\nurl = "http://127.0.0.1:8001"\nhealth_path = "/"\nenabled = true\n'
+        '[launch.fake]\nargv = ["python3", "-V"]\nbulk = false\nstop = "port"\nauto_start = true\n')
+    (home / "config" / "models.toml").write_text(
+        '[models."fake-img"]\nkind = "image.generate"\nprovider = "fake"\n')
+    settings = load_settings({"STORY_AGENT_HOME": str(home), "STORY_AGENT_LOCALE": "en"})
+    db = Database(settings.db_path)
+    migrate(db)
+    ledger = Ledger(db, settings)
+    reg = AdapterRegistry()
+    reg.register(FakeAdapter())
+    ensured: list[str] = []
+    monkeypatch.setattr(Launcher, "ensure_running",
+                        lambda self, name, poll_interval=0.5: (ensured.append(name), ServiceState(
+                            name, "http://127.0.0.1:8001", "running", True, False, True))[1])
+    rec, _ = ledger.enqueue(MediaJob(MediaKind.IMAGE_GENERATE, {"prompt": "hello"}, model_ref="fake-img", seed=1))
+    worker = Worker(settings, db, reg, ledger=ledger)
+    worker.drain(timeout=5.0)
+    assert ensured == ["fake"]
+    assert ledger.get_job(rec.id).status.value == "completed"
