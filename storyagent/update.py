@@ -49,7 +49,10 @@ from storyagent.util import new_id
 
 log = logging.getLogger(__name__)
 
-STEP_IDS = ("fetch", "compare", "merge", "install", "web_install", "web_build", "migrate", "i18n")
+STEP_IDS = ("fetch", "compare", "merge", "install", "web_install", "web_build", "migrate", "i18n", "test")
+# the fast subset the ordinary update runs after building: the files an upgrade touches most often and its own tests
+QUICK_TESTS = ("tests/test_adapter_drawthings.py", "tests/test_content.py", "tests/test_rating_choice.py",
+               "tests/test_workshop.py", "tests/test_update.py")
 RUN_STATES = ("running", "succeeded", "current", "failed", "interrupted")
 INSPECT_TTL_SEC = 5.0
 LOG_TAIL_LINES = 80
@@ -244,6 +247,7 @@ class Updater:
         self._thread: threading.Thread | None = None
         self._cache: tuple[float, Inspection] | None = None
         self._run: RunState | None = self._load_run()
+        self._full_tests = False                         # the "test" step: the quick subset unless --full
         if self._run is not None and self._run.status == "running" and self._run.boot_id != self.boot_id:
             self._run.status, self._run.finished_at = "interrupted", self.clock()      # the server died in the middle
             self._save_run()
@@ -394,7 +398,8 @@ class Updater:
     def busy(self) -> bool:
         return self._lock.locked()
 
-    def start(self, *, by: str = "", restart: bool = True, mode: RestartMode = "wait") -> RunState:
+    def start(self, *, by: str = "", restart: bool = True, mode: RestartMode = "wait",
+              full_tests: bool = False) -> RunState:
         """Validate and begin an update in a background thread. Raises ``UpdateError`` when it must not run."""
         if mode not in MODES:
             raise UpdateError("invalid", 422, mode)
@@ -419,6 +424,7 @@ class Updater:
         except BaseException:
             self._lock.release()
             raise
+        self._full_tests = full_tests
         self.audit("update.start", by, {
             "run": run.id, "from": run.before.short if run.before else "", "restart": restart, "mode": mode})
         self._thread = threading.Thread(
@@ -563,6 +569,7 @@ class Updater:
             "web_build": (["pnpm", "build"], web),
             "migrate": ([py, "-m", "storyagent", "db", "migrate"], self.root),
             "i18n": ([py, "-m", "storyagent", "i18n", "check"], self.root),
+            "test": ([py, "-m", "pytest", "-q", *([] if self._full_tests else list(QUICK_TESTS))], self.root),
         }
 
     def _prune_logs(self) -> None:
@@ -571,6 +578,43 @@ class Updater:
             old.unlink(missing_ok=True)
 
     # -- restart --------------------------------------------------------------------------------------------
+    def rollback(self, *, by: str = "", restart: bool = True) -> tuple[str, list[tuple[str, int]]]:
+        """Put the checkout back on the commit the last update started from, rebuild, and ask for a restart.
+
+        Refuses when there is nothing to roll back (no run, or the update changed nothing), when the tree is dirty,
+        or when the checkout has already moved past the run's ``after`` commit. Returns ``(target_sha, steps)``.
+        """
+        if not self._lock.acquire(blocking=False):
+            raise UpdateError("update_busy")
+        try:
+            run = self._run
+            if run is None or run.before is None or run.after is None or run.before.sha == run.after.sha:
+                raise UpdateError("rollback_nothing", 409, "")
+            info = self.inspect(force=True)
+            if not info.clean:
+                raise UpdateError("update_dirty", 409, "\n".join(info.dirty[:DETAIL_LINES]))
+            current = info.current.sha if info.current else ""
+            if current != run.after.sha:
+                raise UpdateError("rollback_moved", 409, current[:7])
+            target = run.before.sha
+            code, out = self._git("reset", "--hard", target)
+            if code != 0:
+                raise UpdateError("rollback_git_failed", 500, "\n".join(out[-DETAIL_LINES:]))
+            commands = self._commands()
+            steps: list[tuple[str, int]] = []
+            for name in ("install", "web_build", "migrate"):
+                argv, cwd = commands[name]
+                rc = self.runner.run(argv, cwd, lambda _line: None, self.cfg.step_timeout_sec)
+                steps.append((name, rc))
+                if rc != 0:
+                    break
+            self.audit("update.rollback", by, {"from": run.after.short, "to": run.before.short, "steps": steps})
+            if restart and all(rc == 0 for _, rc in steps):
+                self._write_restart("wait", by)
+            return target, steps
+        finally:
+            self._lock.release()
+
     def is_supervised(self) -> bool:
         return supervised(self.settings, self.parent_pid, self.root)
 

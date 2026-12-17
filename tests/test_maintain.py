@@ -111,3 +111,25 @@ def test_history_pruning_needs_a_real_age_and_stays_inside_the_project(
     maintain.prune_history(db, days=30, project_id=1)
     left = [r[0] for r in db.conn.execute("SELECT job_id FROM job_events")]
     assert left == ["j2"]                                    # project 2's history was not touched
+
+
+def test_backup_pruning_keeps_newest_snapshots_and_update_logs(tmp_path: Path) -> None:
+    import os
+
+    home = tmp_path / "home"
+    logs = home / "logs"
+    logs.mkdir(parents=True)
+    for i in range(5):
+        p = home / f"storyagent.db.bak-v{i}"
+        p.write_bytes(b"db")
+        os.utime(p, (1000 + i, 1000 + i))
+    for i in range(5):
+        p = logs / f"update-2026120{i}.log"
+        p.write_text("log")
+        os.utime(p, (2000 + i, 2000 + i))
+    dry = maintain.prune_backups(home, keep=1, dry_run=True)
+    assert dry["count"] == 6 and (home / "storyagent.db.bak-v0").exists()
+    res = maintain.prune_backups(home, keep=1)
+    assert res["count"] == 6
+    assert [p.name for p in home.glob("storyagent.db.bak-*")] == ["storyagent.db.bak-v4"]
+    assert len(list(logs.glob("update-*.log"))) == 3

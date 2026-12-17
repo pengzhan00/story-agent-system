@@ -69,3 +69,20 @@ def test_the_worker_swaps_in_changed_configuration_only_when_nothing_runs(tmp_pa
     finally:
         stop.set()
         thread.join(timeout=5)
+
+
+def test_api_reload_reuses_database_when_path_is_unchanged(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from storyagent.api.app import create_app
+    from storyagent.api.reloading import reload_now
+
+    s = make_settings(tmp_path)
+
+    def reread():  # noqa: ANN202
+        return load_settings({"STORY_AGENT_HOME": str(s.home), "STORY_AGENT_LOCALE": "en"})
+
+    with TestClient(create_app(s, loader=reread)) as client:
+        db_before = client.app.state.ctx.db  # type: ignore[attr-defined]
+        assert reload_now(client.app, reread) == ""  # type: ignore[arg-type]
+        assert client.app.state.ctx.db is db_before  # type: ignore[attr-defined]

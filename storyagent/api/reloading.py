@@ -23,7 +23,9 @@ def reload_now(app: FastAPI, loader: Callable[[], Settings]) -> str:
 
     try:
         settings = loader()
-        app.state.ctx = build_context(settings)
+        old_ctx = getattr(app.state, "ctx", None)
+        old_db = old_ctx.db if old_ctx is not None and old_ctx.db.path == settings.db_path else None
+        app.state.ctx = build_context(settings, db=old_db)
         updater = getattr(app.state, "updater", None)
         if updater is not None and not updater.busy():
             updater.settings = settings

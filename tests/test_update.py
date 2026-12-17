@@ -37,7 +37,7 @@ from storyagent.restart import (
     write_request,
     write_supervisor,
 )
-from storyagent.update import STEP_IDS, UpdateError, Updater, running_work
+from storyagent.update import QUICK_TESTS, STEP_IDS, UpdateError, Updater, running_work
 
 SEP = "\x1f"
 ROOT = Path(__file__).resolve().parents[1]
@@ -169,6 +169,7 @@ def test_a_full_update_runs_the_deploy_steps_as_argv_lists_in_order(settings: Se
         "pnpm build",
         "/venv/bin/python -m storyagent db migrate",
         "/venv/bin/python -m storyagent i18n check",
+        "/venv/bin/python -m pytest -q " + " ".join(QUICK_TESTS),
     ]
     cwd = {" ".join(c): d for c, d in zip(machine.calls, machine.cwds, strict=True)}
     assert cwd["pnpm build"].name == "web" and cwd["git fetch origin"].name == "checkout"
@@ -178,6 +179,40 @@ def test_a_full_update_runs_the_deploy_steps_as_argv_lists_in_order(settings: Se
     assert run.restart == "none"
     log = Path(run.log_file).read_text("utf-8")
     assert "== merge" in log and "$ pnpm build" in log and "ran pnpm build" in log
+
+
+def test_rollback_returns_to_the_commit_the_update_started_from(
+    settings: Settings, machine: FakeMachine
+) -> None:
+    u = updater(settings, machine)
+    run = u.start(by="root", restart=False)
+    u.wait(10)
+    assert run.after is not None and run.after.short == "ccc3333"
+    machine.calls.clear()
+    target, steps = u.rollback(by="test", restart=False)
+    assert run.before is not None and target == run.before.sha
+    assert [name for name, _rc in steps] == ["install", "web_build", "migrate"]
+    assert all(rc == 0 for _name, rc in steps)
+    assert any(" ".join(c[:3]) == "git reset --hard" and c[3] == target for c in machine.calls)
+
+
+def test_rollback_without_an_update_says_there_is_nothing_to_roll_back(
+    settings: Settings, machine: FakeMachine
+) -> None:
+    u = updater(settings, machine)
+    with pytest.raises(UpdateError) as exc:
+        u.rollback(by="test", restart=False)
+    assert exc.value.code == "rollback_nothing"
+
+
+def test_full_tests_replaces_the_quick_subset_in_the_test_step(
+    settings: Settings, machine: FakeMachine
+) -> None:
+    u = updater(settings, machine)
+    run = u.start(by="root", restart=False, full_tests=True)
+    u.wait(10)
+    assert run.status == "succeeded"
+    assert machine.steps()[-1] == "/venv/bin/python -m pytest -q"
 
 
 def test_the_first_failing_step_stops_the_run_and_nothing_restarts(settings: Settings, machine: FakeMachine) -> None:

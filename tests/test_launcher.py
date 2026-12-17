@@ -313,3 +313,24 @@ def test_llm_router_auto_starts_service_on_chat_only(
     assert router.available("omlx") == ["demo-model"] and ensured == []
     res = router.chat("prompter", "hello")
     assert res.text == '{"ok":true}' and ensured == ["omlx"]
+
+
+def test_launch_report_probes_each_llm_backend_once(
+        fsettings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    from storyagent.llm import LLMRouter
+
+    calls = 0
+
+    def fake_available(self: LLMRouter, backend: str, refresh: bool = False) -> list[str]:
+        nonlocal calls
+        if refresh:
+            calls += 1
+            self._models[backend] = ["gemma4:31b"]
+        return self._models.get(backend, [])
+
+    monkeypatch.setattr(Launcher, "_answering", lambda self, name: (True, "HTTP 200"))
+    monkeypatch.setattr(LLMRouter, "available", fake_available)
+    with TestClient(create_app(fsettings)) as c:
+        r = c.get("/api/launch")
+        assert r.status_code == 200
+        assert calls == 1

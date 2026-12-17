@@ -69,9 +69,10 @@ from .auth_middleware import AuthMiddleware
 from .context import ApiContext
 
 
-def build_context(settings: Settings) -> ApiContext:
-    db = Database(settings.db_path)
-    migrate(db)
+def build_context(settings: Settings, *, db: Database | None = None) -> ApiContext:
+    if db is None:
+        db = Database(settings.db_path)
+        migrate(db)
     ledger = Ledger(db, settings)
     specs, story = SpecStore(db, settings, ledger), StoryStore(db)
     return ApiContext(

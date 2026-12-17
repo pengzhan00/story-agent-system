@@ -31,15 +31,25 @@ def _model_issues(request: Request, t: Translator) -> list[LaunchIssue]:
     up = {s.name for s in Launcher(settings).statuses() if s.state in ("running", "probe_only")}
     router_ = LLMRouter(settings)
     issues: list[LaunchIssue] = []
+    probed: set[str] = set()
+    checked: dict[tuple[str, str], Exception | None] = {}
     for role in settings.llm_roles:
-        backend = settings.llm_roles[role].backend
-        spec = settings.llm_backends.get(backend)
+        cfg = settings.llm_roles[role]
+        spec = settings.llm_backends.get(cfg.backend)
         if spec is None or (spec.service and spec.service not in up):
             continue
-        try:
-            router_.check_role(role)
-        except Exception as exc:  # noqa: BLE001 - any failure of the probe is a finding, not a crash
-            detail = getattr(exc, "detail", None) or str(exc)
+        key = (cfg.backend, cfg.model)
+        if key not in checked:
+            refresh = cfg.backend not in probed
+            probed.add(cfg.backend)
+            try:
+                router_.check_role(role, refresh=refresh)
+                checked[key] = None
+            except Exception as exc:  # noqa: BLE001 - any failure of the probe is a finding, not a crash
+                checked[key] = exc
+        err = checked[key]
+        if err is not None:
+            detail = getattr(err, "detail", None) or str(err)
             issues.append(LaunchIssue(name=f"llm.{role}", category="llm", state="missing_model",
                                       label=t("health.missing_model"), detail=str(detail), required=True))
     return issues

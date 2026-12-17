@@ -34,6 +34,7 @@ import getpass
 import json
 import os
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -925,7 +926,7 @@ def _cmd_update_check(s: Settings, a: argparse.Namespace) -> int:
 def _cmd_update_run(s: Settings, a: argparse.Namespace) -> int:
     u = _updater(s)
     try:
-        run = u.start(by="cli", restart=a.restart, mode="now" if a.now else "wait")
+        run = u.start(by="cli", restart=a.restart, mode="now" if a.now else "wait", full_tests=a.full)
     except UpdateError as exc:
         print(t(f"api.error.{exc.code}") + (f" ({exc.detail})" if exc.detail else ""), file=sys.stderr)
         return 1
@@ -951,6 +952,47 @@ def _cmd_update_run(s: Settings, a: argparse.Namespace) -> int:
     elif state and status == "succeeded":
         print(t("cli.update.restart_manual"))
     return 0 if status in ("succeeded", "current") else 1
+
+
+def _cmd_update_verify(s: Settings, _a: argparse.Namespace) -> int:
+    """Is the code that is running the commit on disk, does the config add up, does the API answer?"""
+    from storyagent.update import repo_root
+    from storyagent.util import now_iso
+    from storyagent.verify import parse_ps, verify
+
+    root = repo_root()
+    try:
+        out = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%ct"],
+                             capture_output=True, text=True, timeout=15).stdout.strip()
+        head_epoch = float(out)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        print("cannot read the checked-out commit time (git log)", file=sys.stderr)
+        return 1
+    try:
+        ps = subprocess.run(["ps", "-eo", "pid=,etime=,command="],
+                            capture_output=True, text=True, timeout=15).stdout
+    except (OSError, subprocess.SubprocessError):
+        ps = ""
+    findings = verify(s, root, _ctx(s).db, processes=parse_ps(ps), head_epoch=head_epoch,
+                      now=time.time(), now_iso=now_iso())
+    for f in findings:
+        print(f.line())
+    return 1 if any(f.level == "fail" for f in findings) else 0
+
+
+def _cmd_update_rollback(s: Settings, a: argparse.Namespace) -> int:
+    """Go back to the commit the last update started from, rebuild, and ask for a restart."""
+    u = _updater(s)
+    try:
+        target, steps = u.rollback(by="cli", restart=not a.no_restart)
+    except UpdateError as exc:
+        print(t(f"api.error.{exc.code}") + (f" ({exc.detail})" if exc.detail else ""), file=sys.stderr)
+        return 1
+    print(f"rolled back to {target[:7]}")
+    for name, rc in steps:
+        print(f"  {name}: {'ok' if rc == 0 else f'exit {rc}'}")
+    return 0 if all(rc == 0 for _, rc in steps) else 1
+
 
 
 def _cmd_update_marker(s: Settings, a: argparse.Namespace) -> int:
@@ -1742,6 +1784,10 @@ def build_parser() -> argparse.ArgumentParser:
     ur = add(up, "run", _cmd_update_run, aliases=["apply"])
     ur.add_argument("--restart", action="store_true", help="then restart worker and server (needs scripts/start.sh)")
     ur.add_argument("--now", action="store_true", help="with --restart: hand running work back at once, do not wait")
+    ur.add_argument("--full", action="store_true", help="run the whole test suite instead of the quick subset")
+    add(up, "verify", _cmd_update_verify)
+    urb = add(up, "rollback", _cmd_update_rollback)
+    urb.add_argument("--no-restart", action="store_true", help="only go back and rebuild, do not ask for a restart")
     um = add(up, "marker", _cmd_update_marker)
     um.add_argument("--pid", type=int, required=True, help="the pid of scripts/start.sh")
     um.add_argument("--clear", action="store_true")

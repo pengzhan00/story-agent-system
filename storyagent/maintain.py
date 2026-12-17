@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Any
 
 from storyagent.db import Database
@@ -46,3 +47,27 @@ def prune_history(
     if not dry_run:
         db.conn.commit()
     return {"days": days, "total": sum(deleted.values()), "deleted": deleted}
+
+
+def prune_backups(home: Path, *, keep: int = 3, dry_run: bool = False) -> dict[str, Any]:
+    """Remove old pre-upgrade DB snapshots and update logs under ``home``, keeping the newest ``keep``."""
+    if keep < 1:
+        raise ValueError("keep must be at least 1")
+    db_baks = sorted(home.glob("storyagent.db.bak-*"), key=lambda p: p.stat().st_mtime, reverse=True)
+    # Keep matching -wal/-shm sidecars only if their base snapshot is kept.
+    kept_bases = {p.name.removesuffix("-wal").removesuffix("-shm") for p in db_baks[:keep]}
+    old_baks = [p for p in db_baks[keep:] if p.name.removesuffix("-wal").removesuffix("-shm") not in kept_bases]
+    logs_dir = home / "logs"
+    update_logs = (sorted(logs_dir.glob("update-*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
+                   if logs_dir.is_dir() else [])
+    old_logs = update_logs[keep * 3:]
+    removed: list[str] = []
+    freed = 0
+    for path in [*old_baks, *old_logs]:
+        if not path.is_file():
+            continue
+        freed += path.stat().st_size
+        removed.append(str(path.relative_to(home)))
+        if not dry_run:
+            path.unlink(missing_ok=True)
+    return {"keep": keep, "removed": removed, "count": len(removed), "freed_bytes": freed}
