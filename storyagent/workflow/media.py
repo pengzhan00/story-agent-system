@@ -674,7 +674,9 @@ def produce(ctx: Ctx) -> dict[str, Any]:
         # a service that is not running is found before the first job, not as one failed job per shot
         found = preflight.check_media(ctx.settings, ctx.adapters, todo, ctx.project.settings, compose=False,
                                       tools=preflight.tool_states(ctx.settings))
-        found += inputs_fit(ctx, ledger, ctx.adapters, todo, tier, down={f.subject for f in preflight.blocking(found)})
+        found += inputs_fit(
+            ctx, ledger, ctx.adapters, todo, tier,
+            down={f.subject for f in found if f.level == preflight.BLOCK or f.code == "service_down"})
         stopped = preflight.blocking(found)
         if stopped:
             raise StageError("not_ready", "; ".join(f"{f.subject}: {f.code} {f.detail}".strip() for f in stopped),

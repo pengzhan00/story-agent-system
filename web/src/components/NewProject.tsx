@@ -56,6 +56,16 @@ export function NewProject() {
     setEpisodes("");
     setEpisodeSec("");
   }
+  function applyPreset(nextKind: string, sec: number, preferredPlans: string[]) {
+    setKindName(nextKind);
+    setSeasons("");
+    setEpisodes("");
+    setEpisodeSec(String(sec));
+    const found = preferredPlans.find((name) => plans.some((p) => p.name === name));
+    const rec = kinds.find((k) => k.name === nextKind)?.pipeline;
+    setPlan(found && found !== rec ? found : "");
+  }
+  const hasKind = (name: string) => kinds.some((k) => k.name === name);
   function submit(e: FormEvent) {
     e.preventDefault();
     create.mutate(
@@ -75,6 +85,43 @@ export function NewProject() {
         <span>{t("web.projects.premise")}</span>
         <textarea value={premise} onChange={(e) => setPremise(e.target.value)} rows={3} placeholder={t("web.projects.premise_hint")} />
       </label>
+      {hasKind("drama_single") || hasKind("drama_series") || hasKind("advert") ? (
+        <div className="stack small">
+          <span className="muted">{t("web.projects.quick_presets")}</span>
+          <div className="row">
+            {hasKind("drama_single") ? (
+              <button type="button" onClick={() => applyPreset("drama_single", 300, ["vertical_drama_h3", "vertical_drama"])}>
+                {t("web.projects.preset_5m_v")}
+              </button>
+            ) : null}
+            {hasKind("drama_single") ? (
+              <button type="button" onClick={() => applyPreset("drama_single", 300, ["landscape_drama_h3", "landscape_drama"])}>
+                {t("web.projects.preset_5m_h")}
+              </button>
+            ) : null}
+            {hasKind("drama_single") ? (
+              <button type="button" onClick={() => applyPreset("drama_single", 900, ["landscape_drama_h3", "landscape_drama"])}>
+                {t("web.projects.preset_15m")}
+              </button>
+            ) : null}
+            {hasKind("feature_film") ? (
+              <button type="button" onClick={() => applyPreset("feature_film", 5400, ["landscape_drama_h3", "feature_film"])}>
+                {t("web.projects.preset_movie")}
+              </button>
+            ) : null}
+            {hasKind("drama_series") ? (
+              <button type="button" onClick={() => applyPreset("drama_series", 120, ["vertical_drama_h3", "vertical_drama"])}>
+                {t("web.projects.preset_series")}
+              </button>
+            ) : null}
+            {hasKind("advert") ? (
+              <button type="button" onClick={() => applyPreset("advert", 30, ["advert"])}>
+                {t("web.projects.preset_advert")}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       <fieldset className="stack">
         <legend>{t("web.projects.kind")}</legend>
         <div className="form-grid">
@@ -144,7 +191,9 @@ export function NewProject() {
           <label className="field">
             <span>{t("web.plan.episode_sec")}</span>
             <input type="number" min={kind.episode_sec.min} max={kind.episode_sec.max} value={episodeSec} placeholder={String(kind.episode_sec.default)} onChange={(e) => setEpisodeSec(e.target.value)} />
-            <span className="muted small">{t("web.plan.range", { lo: kind.episode_sec.min, hi: kind.episode_sec.max })}</span>
+            <span className="muted small">
+              {t("web.projects.sec_hint", { min: ((num(episodeSec) ?? kind.episode_sec.default) / 60).toFixed(1) })} · {t("web.plan.range", { lo: kind.episode_sec.min, hi: kind.episode_sec.max })}
+            </span>
           </label>
         ) : null}
         {asks("audience") ? (

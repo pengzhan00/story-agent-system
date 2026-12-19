@@ -20,6 +20,7 @@ import time
 import traceback
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -474,72 +475,82 @@ class Worker:
                     log_event("llm_unloaded", backend=p.name, models=gone)
             self._release_idle_services(job, log_event)
 
-        # 3) start or re-attach
-        ext = job.external_id
+        # 3-5) submit/poll/fetch/store, with one automatic seed retry when clip QC rejects a bad output
         graph_owned = self.db.conn.execute("SELECT 1 FROM control_nodes WHERE job_id=?", (job.id,)).fetchone()
-        marks = [e["event"] for e in led.events(job.id)
-                 if e["event"] in {"submission_started", "submission_deferred"}]
-        uncertain = graph_owned and bool(marks) and marks[-1] == "submission_started"
-        if graph_owned and ((not ext and uncertain) or (ext and not caps.supports_reattach)):
-            raise AdapterError(ErrorCode.WORKER_LOST, "reconciliation_required")
-        if ext and caps.supports_reattach and adapter.reattach(ext, job, ctx):
-            log_event("reattached", external_id=ext)
-        else:
-            if graph_owned and ext:
+        for qc_try in range(2):
+            ext = job.external_id
+            marks = [e["event"] for e in led.events(job.id)
+                     if e["event"] in {"submission_started", "submission_deferred"}]
+            uncertain = graph_owned and bool(marks) and marks[-1] == "submission_started"
+            if graph_owned and ((not ext and uncertain) or (ext and not caps.supports_reattach)):
                 raise AdapterError(ErrorCode.WORKER_LOST, "reconciliation_required")
-            if ext:
-                log_event("resubmitting", "warning", previous=ext)
-                self._stop_previous(adapter, ext, job, ctx)
-            if graph_owned:
-                log_event("submission_started")
-            ext = adapter.submit(job, ctx)
-            led.set_external_id(job.id, self.owner, ext)
-            log_event("submitted", external_id=ext)
+            if ext and caps.supports_reattach and adapter.reattach(ext, job, ctx):
+                log_event("reattached", external_id=ext)
+            else:
+                if graph_owned and ext:
+                    raise AdapterError(ErrorCode.WORKER_LOST, "reconciliation_required")
+                if ext:
+                    log_event("resubmitting", "warning", previous=ext)
+                    self._stop_previous(adapter, ext, job, ctx)
+                if graph_owned:
+                    log_event("submission_started")
+                ext = adapter.submit(job, ctx)
+                led.set_external_id(job.id, self.owner, ext)
+                log_event("submitted", external_id=ext)
 
-        # 4) poll
-        model = s.models.get(job.model_ref)
-        timeout = float(model.timeout_sec) if model else 3600.0
-        t0, failures = time.monotonic(), 0
-        while True:
-            if lost.is_set():
-                self._stop_previous(adapter, ext, job, ctx)    # the job goes to another attempt: no lingering child
-                return
-            if self._stop.is_set():
-                led.release(job.id, self.owner)
-                return
-            if cancel_flag.is_set():
-                adapter.cancel(ext, job, ctx)
-                raise AdapterError(ErrorCode.CANCELLED)
-            if time.monotonic() - t0 > timeout:
-                adapter.cancel(ext, job, ctx)
-                raise AdapterError(ErrorCode.TIMEOUT, f"timeout after {timeout:.0f}s", seconds=int(timeout))
-            try:
-                prog = adapter.poll(ext, job, ctx)
-                failures = 0
-            except AdapterError as e:
-                failures += 1
-                if not e.retryable or failures >= _TRANSIENT_POLL_FAILURES:
-                    raise
-                log_event("poll_retry", "warning", code=e.code.value, attempt=failures)
+            # 4) poll
+            model = s.models.get(job.model_ref)
+            timeout = float(model.timeout_sec) if model else 3600.0
+            t0, failures = time.monotonic(), 0
+            while True:
+                if lost.is_set():
+                    self._stop_previous(adapter, ext, job, ctx)    # the job goes to another attempt: no lingering child
+                    return
+                if self._stop.is_set():
+                    led.release(job.id, self.owner)
+                    return
+                if cancel_flag.is_set():
+                    adapter.cancel(ext, job, ctx)
+                    raise AdapterError(ErrorCode.CANCELLED)
+                if time.monotonic() - t0 > timeout:
+                    adapter.cancel(ext, job, ctx)
+                    raise AdapterError(ErrorCode.TIMEOUT, f"timeout after {timeout:.0f}s", seconds=int(timeout))
+                try:
+                    prog = adapter.poll(ext, job, ctx)
+                    failures = 0
+                except AdapterError as e:
+                    failures += 1
+                    if not e.retryable or failures >= _TRANSIENT_POLL_FAILURES:
+                        raise
+                    log_event("poll_retry", "warning", code=e.code.value, attempt=failures)
+                    self._stop.wait(caps.poll_interval_sec)
+                    continue
+                if prog.state == "failed":
+                    raise prog.error or AdapterError(ErrorCode.WORKFLOW_FAILED, "adapter reported failure")
+                owned, cancel_req = led.heartbeat(job.id, self.owner, self._lease, prog.fraction, prog.message)
+                if not owned:
+                    lost.set()
+                    self._stop_previous(adapter, ext, job, ctx)
+                    return
+                if cancel_req:
+                    cancel_flag.set()
+                if prog.state == "succeeded":
+                    break
                 self._stop.wait(caps.poll_interval_sec)
-                continue
-            if prog.state == "failed":
-                raise prog.error or AdapterError(ErrorCode.WORKFLOW_FAILED, "adapter reported failure")
-            owned, cancel_req = led.heartbeat(job.id, self.owner, self._lease, prog.fraction, prog.message)
-            if not owned:
-                lost.set()
-                self._stop_previous(adapter, ext, job, ctx)
-                return
-            if cancel_req:
-                cancel_flag.set()
-            if prog.state == "succeeded":
-                break
-            self._stop.wait(caps.poll_interval_sec)
 
-        # 5) fetch, verify, store, record
-        artifacts = adapter.fetch(ext, job, ctx)
-        assets = self._store(job, artifacts, ctx, slug, project_settings, rating)
-        led.complete(job.id, self.owner, assets)
+            # 5) fetch, verify, store, record
+            artifacts = adapter.fetch(ext, job, ctx)
+            try:
+                assets = self._store(job, artifacts, ctx, slug, project_settings, rating)
+            except AdapterError as e:
+                if (e.code is ErrorCode.OUTPUT_INVALID and qc_try == 0 and not graph_owned
+                        and job.provider != "fake" and s.runtime.get("auto_qc_retry", True)):
+                    log_event("qc_retry", "warning", reason=e.message, seed=job.seed)
+                    job = replace(job, seed=(job.seed or 0) + 1, external_id=None)
+                    continue
+                raise
+            led.complete(job.id, self.owner, assets)
+            return
 
     # -- storing artifacts --------------------------------------------------------------------
     def _store(
@@ -590,6 +601,13 @@ class Worker:
                     # ffprobe names a file with a good signature and no picture (a truncated or wrong reply) a 0x0 image
                     dest.unlink(missing_ok=True)
                     raise AdapterError(ErrorCode.OUTPUT_INVALID, "image has no pixels", path=str(dest))
+                elif job.provider != "fake" and s.runtime.get("auto_qc_check", True):
+                    from storyagent.compose.qc import check_clip_quality
+
+                    reason = check_clip_quality(s, kind, dest, info.duration_sec)
+                    if reason is not None:
+                        dest.unlink(missing_ok=True)
+                        raise AdapterError(ErrorCode.OUTPUT_INVALID, reason, path=str(dest))
             out.append(
                 NewAsset(
                     kind=kind, slot=slot, path=str(dest.relative_to(s.home)), sha256=sha.hexdigest(),

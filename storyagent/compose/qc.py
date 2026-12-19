@@ -168,3 +168,28 @@ def run_qc(settings: Settings, path: Path, profile: Mapping[str, Any],
 def _verdict(checks: list[dict[str, Any]], metrics: dict[str, Any]) -> dict[str, Any]:
     blocking = [c for c in checks if c["code"] not in ADVISORY]
     return {"passed": all(c["ok"] is not False for c in blocking), "checks": checks, "metrics": metrics}
+
+
+def check_clip_quality(settings: Settings, kind: str, path: Path, duration_sec: float | None) -> str | None:
+    """Fast per-clip gate for generated video and speech: return a failure reason or ``None``."""
+    ffmpeg = find_tool(settings, "ffmpeg")
+    if ffmpeg is None or not path.is_file():
+        return None
+    if kind.startswith("video.") and duration_sec and duration_sec >= 0.5:
+        out = _stderr(ffmpeg, path, video="blackdetect=d=0.2:pix_th=0.1,freezedetect=n=-60dB:d=1.0")
+        if out is not None:
+            black_ratio = sum(_num(x) or 0.0 for x in _BLACK.findall(out)) / duration_sec
+            if black_ratio > 0.5:
+                return f"black video ({black_ratio:.0%})"
+            if duration_sec >= 1.5:
+                frozen_ratio = sum(_num(x) or 0.0 for x in _FREEZE.findall(out)) / duration_sec
+                if frozen_ratio > 0.85:
+                    return f"frozen video ({frozen_ratio:.0%})"
+    if kind == "audio.tts":
+        out = _stderr(ffmpeg, path, audio="volumedetect")
+        m = _MEAN.search(out or "")
+        if m is not None:
+            mean = _num(m.group(1))
+            if mean is None or mean <= -50.0:
+                return f"silent speech ({m.group(1)} dB)"
+    return None

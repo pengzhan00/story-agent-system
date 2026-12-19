@@ -103,8 +103,9 @@ def look_ahead(ctx: ApiContext, project_id: int, stages: list[str] | None, param
         # no specs yet: the pictures people uploaded for the characters are already known
         found += preflight.check_references(cfg, registry, uploaded_reference_uses(cfg, people))[0]
     elif todo:
-        found += inputs_fit(stage, ctx.ledger, registry, todo, tier,
-                            down={f.subject for f in preflight.blocking(found)})
+        found += inputs_fit(
+            stage, ctx.ledger, registry, todo, tier,
+            down={f.subject for f in found if f.level == preflight.BLOCK or f.code == "service_down"})
     found += preflight.check_worker(worker_age(ctx.settings))
     return planned, found
 

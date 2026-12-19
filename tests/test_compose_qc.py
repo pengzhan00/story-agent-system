@@ -70,3 +70,26 @@ def test_a_short_draft_is_not_a_failure_only_an_advisory(tmp_path: Path) -> None
     path = render(str(ff), tmp_path / "ok.mp4", video="testsrc2", audio="sine=frequency=300:sample_rate=48000")
     res = run_qc(settings, path, {**PROFILE, "width": 360, "height": 640, "min_episode_sec": 180})
     assert "episode_length" in codes(res, False) and res["passed"]
+
+
+def test_check_clip_quality_catches_black_video_and_silent_speech(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from storyagent.compose import qc
+    from storyagent.config import load_settings
+
+    s = load_settings({"STORY_AGENT_HOME": str(tmp_path)})
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"mp4")
+    monkeypatch.setattr(qc, "find_tool", lambda _s, _n: Path("/usr/bin/ffmpeg"))
+
+    monkeypatch.setattr(qc, "_stderr", lambda *a, **kw: "black_duration: 2.5")
+    assert qc.check_clip_quality(s, "video.generate", clip, 3.0) == "black video (83%)"
+
+    monkeypatch.setattr(qc, "_stderr", lambda *a, **kw: "freeze_duration: 2.8")
+    assert qc.check_clip_quality(s, "video.generate", clip, 3.0) == "frozen video (93%)"
+
+    monkeypatch.setattr(qc, "_stderr", lambda *a, **kw: "mean_volume: -91.0 dB")
+    assert qc.check_clip_quality(s, "audio.tts", clip, 2.0) == "silent speech (-91.0 dB)"
+
+    monkeypatch.setattr(qc, "_stderr", lambda *a, **kw: "mean_volume: -18.5 dB")
+    assert qc.check_clip_quality(s, "audio.tts", clip, 2.0) is None
