@@ -322,6 +322,23 @@ class Worker:
             out.extend(p.resident())
         return out
 
+    def _release_idle_services(self, job: JobRecord, log_event: Callable[..., None]) -> None:
+        """Stop idle auto-start services that support port stop (e.g. oMLX / ACE-Step) before a heavy job."""
+        from storyagent.launcher import Launcher, LaunchError
+
+        active_providers = {j.provider for j in (*self.ledger.queued(), *self.ledger.running()) if j.id != job.id}
+        active_providers.add(job.provider)
+        launcher = Launcher(self.settings)
+        for name, spec in self.settings.launch.items():
+            if name in active_providers or not spec.get("auto_start") or spec.get("stop") != "port":
+                continue
+            try:
+                if launcher.status(name).state == "running":
+                    launcher.stop(name)
+                    log_event("service_unloaded", service=name)
+            except (LaunchError, OSError):
+                log.debug("could not stop idle service %s before heavy job %s", name, job.id, exc_info=True)
+
     # -- one job ------------------------------------------------------------------------------
     def _project(self, project_id: int | None) -> tuple[str, dict[str, Any], str]:
         default = self.settings.content.default_rating
@@ -449,12 +466,13 @@ class Worker:
             first = checked.issues[0]
             raise AdapterError(first.code, first.message, **dict(first.params))
 
-        # 2) optionally free memory held by resident LLMs
+        # 2) optionally free memory held by resident LLMs and idle auto-start services
         if job.heavy and s.llm_unload_policy == "auto":
             for p in self.probes:
                 gone = p.unload(p.resident())
                 if gone:
                     log_event("llm_unloaded", backend=p.name, models=gone)
+            self._release_idle_services(job, log_event)
 
         # 3) start or re-attach
         ext = job.external_id

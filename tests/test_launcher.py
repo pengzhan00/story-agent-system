@@ -369,3 +369,40 @@ def test_worker_auto_starts_media_service_on_job(
     worker.drain(timeout=5.0)
     assert ensured == ["fake"]
     assert ledger.get_job(rec.id).status.value == "completed"
+
+
+def test_worker_releases_idle_auto_start_service_before_heavy_job(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from storyagent.db import Database, migrate
+    from storyagent.domain import MediaKind
+    from storyagent.launcher import ServiceState
+    from storyagent.media.adapters.fake import FakeAdapter
+    from storyagent.media.contracts import MediaJob
+    from storyagent.media.ledger import Ledger
+    from storyagent.media.registry import AdapterRegistry
+    from storyagent.media.worker import Worker
+
+    home = tmp_path / "home"
+    (home / "config").mkdir(parents=True)
+    (home / "config" / "services.toml").write_text(
+        '[services.omlx]\nurl = "http://127.0.0.1:8398"\nhealth_path = "/v1/models"\nenabled = true\n'
+        '[launch.omlx]\nargv = ["python3", "-V"]\nbulk = false\nstop = "port"\nauto_start = true\n'
+        '[runtime]\nllm_unload_policy = "auto"\n')
+    (home / "config" / "models.toml").write_text(
+        '[models."heavy-fake"]\nkind = "image.generate"\nprovider = "fake"\nheavy = true\n')
+    settings = load_settings({"STORY_AGENT_HOME": str(home), "STORY_AGENT_LOCALE": "en"})
+    db = Database(settings.db_path)
+    migrate(db)
+    ledger = Ledger(db, settings)
+    reg = AdapterRegistry()
+    reg.register(FakeAdapter())
+    stopped: list[str] = []
+    monkeypatch.setattr(Launcher, "status", lambda self, name: ServiceState(
+        name, "http://127.0.0.1:8398", "running" if name == "omlx" else "stopped", True, False, True))
+    monkeypatch.setattr(Launcher, "stop", lambda self, name, force=False, wait_sec=15.0: (
+        stopped.append(name), ServiceState(name, "http://127.0.0.1:8398", "stopped", True, False, True))[1])
+    rec, _ = ledger.enqueue(MediaJob(MediaKind.IMAGE_GENERATE, {"prompt": "hello"}, model_ref="heavy-fake", seed=1))
+    worker = Worker(settings, db, reg, ledger=ledger)
+    worker.drain(timeout=5.0)
+    assert stopped == ["omlx"]
+    assert ledger.get_job(rec.id).status.value == "completed"

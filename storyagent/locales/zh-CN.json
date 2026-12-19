@@ -1296,6 +1296,7 @@
   "cli.launch.ready": "所需服务都已运行。",
   "cli.launch.not_ready": "还没准备好。",
   "web.nav.launch": "启动台",
+  "web.nav.more": "更多",
   "web.launch.title": "启动台",
   "web.launch.subtitle": "检查后台服务,把需要的服务一键启动,免得做到一半才发现没开。",
   "web.launch.start_all": "启动所有需要的服务",

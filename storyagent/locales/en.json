@@ -1296,6 +1296,7 @@
   "cli.launch.ready": "Everything required is running.",
   "cli.launch.not_ready": "Not ready yet.",
   "web.nav.launch": "Launch",
+  "web.nav.more": "More",
   "web.launch.title": "Launch",
   "web.launch.subtitle": "Check the background services and start the ones that are needed.",
   "web.launch.start_all": "Start everything needed",

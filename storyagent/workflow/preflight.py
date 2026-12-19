@@ -129,7 +129,10 @@ def check_llm(settings: Settings, router: LLMRouter, project_id: int, stages: Se
         problem = seen[(backend, model)]
         if problem is not None:
             code = "llm_model_missing" if problem.code == "model_missing" else "llm_down"
-            out.append(Finding(code, BLOCK, f"{backend}:{model}", role))
+            spec = settings.llm_backends.get(backend)
+            auto = bool(spec and spec.service and settings.launch.get(spec.service, {}).get("auto_start"))
+            level = WARN if code == "llm_down" and auto else BLOCK
+            out.append(Finding(code, level, f"{backend}:{model}", role))
     return out
 
 
@@ -187,13 +190,14 @@ def check_media(cfg: Settings, registry: AdapterRegistry, specs: Sequence[SpecRe
         if adapter is None:
             out.append(Finding("no_adapter", BLOCK, provider, models))
             continue
+        auto = bool(cfg.launch.get(provider, {}).get("auto_start"))
         try:
             health = adapter.health()
         except Exception as exc:  # noqa: BLE001 - a health probe that throws is a service that is not usable
-            out.append(Finding("service_down", BLOCK, provider, f"{models}: {exc}"))
+            out.append(Finding("service_down", WARN if auto else BLOCK, provider, f"{models}: {exc}"))
             continue
         if health.state is HealthState.NOT_RUNNING:
-            out.append(Finding("service_down", BLOCK, provider, models))
+            out.append(Finding("service_down", WARN if auto else BLOCK, provider, models))
         elif health.state in (HealthState.MISSING_MODEL, HealthState.MISSING_TOOL, HealthState.DISABLED):
             out.append(Finding("not_installed", BLOCK, provider,
                                f"{models}: {', '.join(health.missing) or health.detail}"))

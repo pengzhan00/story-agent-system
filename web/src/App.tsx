@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useEventFeed } from "./api/events";
 import { useI18n } from "./i18n";
@@ -5,7 +6,7 @@ import { ContentToggle } from "./components/ContentToggle";
 import { UserMenu } from "./components/UserMenu";
 import { AuditPage } from "./pages/AuditPage";
 import { UsersPage } from "./pages/UsersPage";
-import { LAUNCH_SEEN, LaunchPage } from "./pages/LaunchPage";
+import { LaunchPage } from "./pages/LaunchPage";
 import { SetupPage } from "./pages/SetupPage";
 import { ToolsPage } from "./pages/ToolsPage";
 import { LibraryPage } from "./pages/LibraryPage";
@@ -20,29 +21,23 @@ import { WikiPage } from "./pages/WikiPage";
 import { ControlPage } from "./pages/ControlPage";
 import { PublicationsPage } from "./pages/PublicationsPage";
 
-/** The first visit of a browser session lands on the launch screen; later visits go straight to the projects. */
+/** Land directly on Projects; services auto-start on demand and Launch remains one click away. */
 function Home() {
-  let seen = false;
-  try {
-    seen = sessionStorage.getItem(LAUNCH_SEEN) === "1";
-  } catch {
-    seen = false;
-  }
-  return <Navigate to={seen ? "/projects" : "/launch"} replace />;
+  return <Navigate to="/projects" replace />;
 }
 
 export function App() {
   const { t, locale, locales, setLocale } = useI18n();
   const feed = useEventFeed();
   const link = ({ isActive }: { isActive: boolean }) => (isActive ? "nav-link active" : "nav-link");
+  const closeMore = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.currentTarget.closest("details")?.removeAttribute("open");
+  };
   return (
     <div className="shell">
       <header className="topbar">
         <strong className="brand">{t("web.app.name")}</strong>
         <nav className="nav">
-          <NavLink to="/launch" className={link}>
-            {t("web.nav.launch")}
-          </NavLink>
           <NavLink to="/projects" className={link}>
             {t("web.nav.projects")}
           </NavLink>
@@ -55,26 +50,22 @@ export function App() {
           <NavLink to="/queue" className={link}>
             {t("web.nav.queue")}
           </NavLink>
-          <NavLink to="/control" className={link}>{t("web.control.title")}</NavLink>
-          <NavLink to="/publications" className={link}>{t("web.pub.title")}</NavLink>
-          <NavLink to="/prompts" className={link}>
-            {t("web.nav.prompts")}
+          <NavLink to="/launch" className={link}>
+            {t("web.nav.launch")}
           </NavLink>
-          <NavLink to="/llm" className={link}>
-            {t("web.nav.llm")}
-          </NavLink>
-          <NavLink to="/tools" className={link}>
-            {t("web.nav.tools")}
-          </NavLink>
-          <NavLink to="/setup" className={link}>
-            {t("web.nav.setup")}
-          </NavLink>
-          <NavLink to="/wiki" className={link}>
-            {t("web.nav.wiki")}
-          </NavLink>
-          <NavLink to="/system" className={link}>
-            {t("web.nav.system")}
-          </NavLink>
+          <details className="nav-more">
+            <summary className="nav-link">{t("web.nav.more")}</summary>
+            <div className="nav-menu">
+              <NavLink to="/control" className={link} onClick={closeMore}>{t("web.control.title")}</NavLink>
+              <NavLink to="/publications" className={link} onClick={closeMore}>{t("web.pub.title")}</NavLink>
+              <NavLink to="/prompts" className={link} onClick={closeMore}>{t("web.nav.prompts")}</NavLink>
+              <NavLink to="/llm" className={link} onClick={closeMore}>{t("web.nav.llm")}</NavLink>
+              <NavLink to="/tools" className={link} onClick={closeMore}>{t("web.nav.tools")}</NavLink>
+              <NavLink to="/setup" className={link} onClick={closeMore}>{t("web.nav.setup")}</NavLink>
+              <NavLink to="/wiki" className={link} onClick={closeMore}>{t("web.nav.wiki")}</NavLink>
+              <NavLink to="/system" className={link} onClick={closeMore}>{t("web.nav.system")}</NavLink>
+            </div>
+          </details>
         </nav>
         <span className="spacer" />
         <span className={`feed feed-${feed}`} title={t(`web.feed.${feed}`)}>
