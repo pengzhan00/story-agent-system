@@ -15,10 +15,9 @@ Story: $story
 Other characters: $others
 Visual style of the film: $style
 
-`appearance`: what the eye sees (face, hair, build, skin, age impression), 40-80 words, no story.
+`appearance`: what the eye sees (face, hair, build, skin, age impression), 40-80 words, no story. Unless the role explicitly calls for an elderly, scarred, or gaunt character, design attractive, photogenic film/drama leads with harmonious facial proportions, clear expressive eyes, healthy natural complexion, and fresh natural styling — avoid harsh angular/gaunt faces, exaggerated high cheekbones, heavy dark smoky makeup, dark plum lips, or gloomy/stern expressions.
 `costume`: clothing and accessories, fixed for the whole film.
-`image_prompt`: one English paragraph for a text-to-image model describing the character in a neutral pose on a plain
-background (appearance + costume + style). Never mention the character's name in it. Frame it as a three-quarter-length
+`image_prompt`: one English paragraph for a text-to-image model describing the character in a neutral, relaxed pose with a natural composed expression on a bright, clean, evenly lit light-grey studio background (never a dark or shadowy background), with soft flattering studio key light (appearance + costume + style). Never mention the character's name in it. Frame it as a three-quarter-length
 photograph from the head down to the mid-thigh: the whole torso, both arms and the hands are in frame and the head is
 small enough for the body to read at correct human proportion. Never a head-and-shoulders or face close-up: this image
 is later used as the reference for the character's body and scale in every scene, and a big face makes them a giant.

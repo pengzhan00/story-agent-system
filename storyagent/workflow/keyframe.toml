@@ -70,3 +70,6 @@ replace = "lit by"
 [[rewrite]]
 pattern = '\bglistening\s+(?:slightly\s+)?with\s+(?:[\w-]+\s+)?(?:sheen|sweat)\b'
 replace = "with a faint natural flush"
+[[rewrite]]
+pattern = '\b(?:plain|solid|simple|flat)?\s*dark(?:\s+\w+)?\s+background\b'
+replace = "clean bright light-grey studio background"
