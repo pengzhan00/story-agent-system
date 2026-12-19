@@ -23,30 +23,46 @@ export function ProjectsPage() {
         <h1>{bin ? t("web.projects.bin") : t("web.projects.title")}</h1>
         <span className="spacer" />
         {bin && projects.data && projects.data.length > 0 ? (
-          <button
-            type="button"
-            className="danger"
-            disabled={binActions.purgeTrash.isPending}
-            onClick={() => {
-              if (!window.confirm(t("web.projects.confirm_purge_bin", { count: projects.data.length }))) return;
-              binActions.purgeTrash.mutate();
-            }}
-          >
-            {t("web.projects.purge_bin")}
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={binActions.restoreTrash.isPending || binActions.purgeTrash.isPending}
+              onClick={() => binActions.restoreTrash.mutate()}
+            >
+              {t("web.projects.restore_bin")}
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={binActions.purgeTrash.isPending || binActions.restoreTrash.isPending}
+              onClick={() => {
+                if (!window.confirm(t("web.projects.confirm_purge_bin", { count: projects.data.length }))) return;
+                binActions.purgeTrash.mutate();
+              }}
+            >
+              {t("web.projects.purge_bin")}
+            </button>
+          </>
         ) : null}
         <button type="button" onClick={() => setBin(!bin)}>
           {bin ? t("web.projects.live") : t("web.projects.bin")}
         </button>
       </div>
-      {bin ? null : <NewProject />}
+      {bin ? null : projects.data && projects.data.length > 0 ? (
+        <details className="card collapsible-card">
+          <summary className="strong">{t("web.projects.new")}</summary>
+          <NewProject />
+        </details>
+      ) : (
+        <NewProject />
+      )}
 
       {projects.isLoading ? <p className="muted">{t("web.loading")}</p> : null}
       <ErrorNote error={projects.error} />
       {projects.data && projects.data.length === 0 ? (
         <p className="empty">{bin ? t("web.projects.bin_empty") : t("web.projects.empty")}</p>
       ) : null}
-      <ErrorNote error={binActions.restore.error ?? binActions.purge.error ?? binActions.purgeTrash.error} />
+      <ErrorNote error={binActions.restore.error ?? binActions.restoreTrash.error ?? binActions.purge.error ?? binActions.purgeTrash.error} />
       <ul className="grid">
         {projects.data?.map((p) => (
           <li key={p.id} className="card project-card">

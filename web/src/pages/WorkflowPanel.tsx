@@ -201,7 +201,8 @@ export function WorkflowPanel({ id }: { id: number }) {
   const dirty = premise !== null && premise !== (project.data?.description ?? "");
 
   return (
-    <div className="stack">
+    <div className="workspace-grid">
+      <div className="workspace-col">
       <section className="card stack">
         <label className="field">
           <span>{t("web.workflow.premise")}</span>
@@ -252,12 +253,6 @@ export function WorkflowPanel({ id }: { id: number }) {
         <ErrorNote error={start.error ?? cancel.error ?? update.error ?? wf.error} />
         {active ? null : <FullRun id={id} episode={episode} episodes={batch} disabled={!text.trim() || dirty} />}
       </section>
-
-      <ProjectPlan id={id} />
-
-      <WorkflowSpec id={id} />
-
-      <SeasonCard id={id} busy={active !== null} />
 
       {active ? <RunProgress run={active} /> : null}
       {active?.stages.includes("produce") ? <ProduceRoadmap id={id} tier={typeof active.params["tier"] === "string" ? active.params["tier"] : planTier} /> : null}
@@ -365,6 +360,12 @@ export function WorkflowPanel({ id }: { id: number }) {
           <p className="muted small">{t("web.workflow.last_run", { time: duration(last.progress.elapsed_sec) })}</p>
         ) : null}
       </section>
+      </div>
+      <div className="workspace-col">
+        <ProjectPlan id={id} />
+        <WorkflowSpec id={id} />
+        <SeasonCard id={id} busy={active !== null} />
+      </div>
     </div>
   );
 }

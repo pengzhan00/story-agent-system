@@ -1072,6 +1072,7 @@
   "web.projects.trash": "移入回收站",
   "web.projects.trash_confirm": "把这个项目移入回收站？文件和历史都会保留，之后可以恢复。",
   "web.projects.restore": "恢复",
+  "web.projects.restore_bin": "全部恢复",
   "web.projects.purge": "彻底删除",
   "web.projects.confirm_purge": "确定彻底删除「{name}」？该项目的所有剧本、分镜、记录和本地素材文件都会被永久删除（已发布到公共素材库的除外），无法恢复。",
   "web.projects.purge_bin": "清空回收站",

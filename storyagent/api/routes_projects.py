@@ -159,6 +159,12 @@ def trash_project(project_id: int, request: Request) -> ProjectOut:
     return ProjectOut.model_validate(ctx_of(request).projects.trash(project_id))
 
 
+@router.post("/restore-trash")
+def restore_trash_projects(request: Request) -> dict[str, int]:
+    """Restore every project in the recycle bin."""
+    return {"restored": ctx_of(request).projects.restore_trash()}
+
+
 @router.post("/purge-trash")
 def purge_trash_projects(request: Request) -> dict[str, int]:
     """Hard-delete every project in the recycle bin and its unshared media files."""

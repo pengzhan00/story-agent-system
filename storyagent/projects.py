@@ -194,6 +194,13 @@ class ProjectStore:
     def restore(self, project_id: int) -> Project:
         return self._set_status(project_id, "draft", from_status="trashed")
 
+    def restore_trash(self) -> int:
+        """Restore every project in the recycle bin back to ``draft``."""
+        ids = [p.id for p in self.list(trashed=True)]
+        for pid in ids:
+            self.restore(pid)
+        return len(ids)
+
     def purge(self, project_id: int) -> int:
         """Hard-delete a trashed project, its DB records, and its unshared media files. Returns deleted file count."""
         with self.db.transaction() as conn:

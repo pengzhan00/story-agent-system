@@ -394,11 +394,8 @@ def compose_keyframe(
             (scenes if dep["subject_type"] == "scene.keyframe" else people).append(f"asset:{asset.id}")
     if not refs:
         return job
-    try:
-        model = settings.model(spec.model_ref) if spec.model_ref and settings.model(
-            spec.model_ref).kind == MediaKind.IMAGE_EDIT.value else settings.default_model(
-                MediaKind.IMAGE_EDIT.value)
-    except ConfigError:
+    model = _edit_model_for(settings, spec)
+    if model is None:
         return job
     try:
         most = int(model.extra.get("max_people") or 0)
@@ -485,6 +482,23 @@ def compose_wanted(settings: Settings, modes: dict[str, str], spec: SpecRecord) 
     return bool(settings.workflow.get("keyframe_from_references", True))
 
 
+def _edit_model_for(settings: Settings, spec: SpecRecord) -> Any:
+    """Resolve the image.edit model for a shot keyframe: explicit edit model, else ``sfw_edit_model`` when the shot
+    was routed to ``sfw_image_model``, else the plan's default ``image.edit`` model."""
+    try:
+        if spec.model_ref:
+            own = settings.model(spec.model_ref)
+            if own.kind == MediaKind.IMAGE_EDIT.value:
+                return own
+            sfw = str(settings.workflow.get("sfw_image_model") or "")
+            sfw_edit = str(settings.workflow.get("sfw_edit_model") or "")
+            if sfw and sfw_edit and spec.model_ref == sfw:
+                return settings.model(sfw_edit)
+        return settings.default_model(MediaKind.IMAGE_EDIT.value)
+    except ConfigError:
+        return None
+
+
 def keyframe_edit_model(settings: Settings, spec: SpecRecord, modes: dict[str, str]) -> str:
     """The image-edit model a shot keyframe will be composed with (``""`` = it is generated from words alone). Mirrors
     ``keyframe_from_references`` without needing the portraits to exist yet, so the plan can state the real cost."""
@@ -493,10 +507,8 @@ def keyframe_edit_model(settings: Settings, spec: SpecRecord, modes: dict[str, s
         return ""
     if not any(d.get("subject_type") in ("character.portrait", "scene.keyframe") for d in spec.depends_on):
         return ""
-    try:
-        model = (settings.model(spec.model_ref) if spec.model_ref and settings.model(
-            spec.model_ref).kind == MediaKind.IMAGE_EDIT.value else settings.default_model(MediaKind.IMAGE_EDIT.value))
-    except ConfigError:
+    model = _edit_model_for(settings, spec)
+    if model is None:
         return ""
     try:
         most = int(model.extra.get("max_people") or 0)

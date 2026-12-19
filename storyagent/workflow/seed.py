@@ -272,10 +272,13 @@ def seed_specs(ctx: Ctx) -> dict[str, Any]:
             params.update({"width": int(size[0]), "height": int(size[1])})
         if c["lora_ref"]:
             params["loras"] = [{"path": c["lora_ref"], "scale": 0.8}]
+        sfw = str(ctx.settings.workflow.get("sfw_image_model") or "")
+        portrait_fields = {"model_ref": sfw} if sfw else {}
         portraits[c["name"]] = seeder.sync(PORTRAIT, str(c["id"]), MediaKind.IMAGE_GENERATE, prompt=prompt,
                                            negative_prompt=keyframe.portrait_negative(neg),
                                            refs=list(c["ref_images"]), params=params,
-                                           seed=keyframe.fixed_seed(ctx.pid, f"character:{c['name']}"))
+                                           seed=keyframe.fixed_seed(ctx.pid, f"character:{c['name']}"),
+                                           **portrait_fields)
         sample = str(extra.get("voice_sample_text") or ctx.settings.workflow.get("voice_sample_text") or "")
         # ^ the character designer writes a neutral sample; the config value is only the fallback
         vp = {"voice_ref": _voice_param(c)} if _voice_param(c) else {}
@@ -284,13 +287,15 @@ def seed_specs(ctx: Ctx) -> dict[str, Any]:
                                         text_payload=sample, params=vp)
 
     locations: dict[str, SpecRecord] = {}
+    sfw_scene = str(ctx.settings.workflow.get("sfw_image_model") or "")
+    scene_fields = {"model_ref": sfw_scene} if sfw_scene else {}
     for loc in store.list_locations(ctx.pid):
         extra = ctx.state.get_data(ctx.pid, f"location_extra:{loc['name']}", {}) or {}
         locations[loc["name"]] = seeder.sync(
             LOCATION, str(loc["id"]), MediaKind.IMAGE_GENERATE, negative_prompt=keyframe.scene_negative(neg),
             refs=list(loc["ref_images"]),
             prompt=keyframe.scene_prompt(extra.get("image_prompt") or loc["prompt_template"] or loc["description"]),
-            seed=keyframe.fixed_seed(ctx.pid, f"location:{loc['name']}"))
+            seed=keyframe.fixed_seed(ctx.pid, f"location:{loc['name']}"), **scene_fields)
 
     for m in store.list_music(ctx.pid):
         if m["kind"] == "theme":

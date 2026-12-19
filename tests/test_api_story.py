@@ -196,6 +196,10 @@ def test_a_trashed_project_can_be_purged_and_bin_emptied(client: TestClient, fse
 
     p2 = new_project(client)
     client.delete(f"/api/projects/{p2}")
+    restored = client.post("/api/projects/restore-trash")
+    assert restored.status_code == 200 and restored.json() == {"restored": 1}
+    assert client.get("/api/projects?trashed=true").json() == []
+    client.delete(f"/api/projects/{p2}")
     emptied = client.post("/api/projects/purge-trash")
     assert emptied.status_code == 200 and emptied.json()["purged"] == 1
     assert client.get("/api/projects?trashed=true").json() == []
