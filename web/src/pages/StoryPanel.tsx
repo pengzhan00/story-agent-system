@@ -1,4 +1,6 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { post } from "../api/client";
 import { STORY_PARTS, useStory, useStoryEdit, type StoryPart } from "../api/hooks";
 import { useLibraryItems } from "../api/library";
 import type { LibraryItem, Row } from "../api/types";
@@ -75,6 +77,12 @@ export function StoryPanel({ id }: { id: number }) {
   const [part, setPart] = useState<StoryPart>("characters");
   const rows = useStory(id, part);
   const [editing, setEditing] = useState<number | null>(null);
+  const qc = useQueryClient();
+  const confirmAllAdult = useMutation({
+    mutationFn: () => post<{ updated: number }>(`/api/projects/${id}/characters/confirm-adult`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["story", id, "characters"] }),
+  });
+  const hasUnconfirmed = part === "characters" && (rows.data ?? []).some((r) => !r["adult_confirmed"]);
   const columns = COLUMNS[part];
   const editable = (EDITABLE[part] ?? []).length > 0 || part === "dialogue" || part === "scripts";
   return (
@@ -93,8 +101,19 @@ export function StoryPanel({ id }: { id: number }) {
           </button>
         ))}
       </nav>
-      <p className="muted small">{t("web.story.edit_hint")}</p>
-      <ErrorNote error={rows.error} />
+      <div className="row">
+        <p className="muted small">{t("web.story.edit_hint")}</p>
+        {hasUnconfirmed ? (
+          <button
+            type="button"
+            disabled={confirmAllAdult.isPending}
+            onClick={() => confirmAllAdult.mutate()}
+          >
+            {t("web.story.confirm_all_adult")}
+          </button>
+        ) : null}
+      </div>
+      <ErrorNote error={rows.error ?? confirmAllAdult.error} />
       {rows.data && rows.data.length === 0 ? <p className="empty">{t("web.story.empty")}</p> : null}
       {rows.data && rows.data.length > 0 ? (
         <div className="table-wrap">

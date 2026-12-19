@@ -12507,7 +12507,7 @@
     },
     "/api/assets/{asset_id}/rating": {
       "put": {
-        "description": "Set the rating of one asset by hand (nothing is rated by its model or plan). The file moves between the\nvault and the open folders when the ratings keep files in different places. Needs to be allowed to see both\nratings (unlocked for a restricted one); written to the audit trail.",
+        "description": "Set the rating of one asset by hand (nothing is rated by its model or plan). The file moves between the\nvault and the open folders when the ratings keep files in different places. Moving an asset to a *more* restricted\nrating only takes it out of sight, so a locked session may do that; revealing it again (a lower rating) needs the\nunlock and the age of both ratings. Written to the audit trail.",
         "operationId": "rate_one_asset_api_assets__asset_id__rating_put",
         "parameters": [
           {
@@ -16063,6 +16063,53 @@
           }
         },
         "summary": "Create Character",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/api/projects/{project_id}/characters/confirm-adult": {
+      "post": {
+        "description": "Mark every character of the project as adult-confirmed (18+) and audit it.",
+        "operationId": "confirm_all_adults_api_projects__project_id__characters_confirm_adult_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Confirm All Adults Api Projects  Project Id  Characters Confirm Adult Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm All Adults",
         "tags": [
           "story"
         ]

@@ -184,3 +184,20 @@ def reassign_speaker(project_id: int, shot_id: int, index: int, body: SpeakerBod
     return ctx_of(request).story.reassign_speaker(shot_id, index, body.character)
 
 
+@router.post("/characters/confirm-adult")
+def confirm_all_adults(project_id: int, request: Request) -> dict[str, int]:
+    """Mark every character of the project as adult-confirmed (18+) and audit it."""
+    ctx = ctx_of(request)
+    ctx.projects.get(project_id)
+    with ctx.db.transaction() as conn:
+        cur = conn.execute(
+            "UPDATE characters SET adult_confirmed=1 WHERE project_id=? AND adult_confirmed=0",
+            (project_id,),
+        )
+        updated = cur.rowcount
+    user = request.scope.get("state", {}).get("user")
+    ctx.auth.audit("content.adult_confirmed", user=user, actor="local", path=request.url.path,
+                   project_id=project_id, detail={"updated": updated})
+    return {"updated": updated}
+
+

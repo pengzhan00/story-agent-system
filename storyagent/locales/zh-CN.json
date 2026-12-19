@@ -982,6 +982,7 @@
   "web.cancel": "取消",
   "web.delete": "删除",
   "web.story.edit_hint": "AI 写的内容都可以改。改完后在“生成规格”那一步点“只做这一步”，提示词会跟着故事更新；你自己改过的规格不会被覆盖。",
+  "web.story.confirm_all_adult": "全部确认为成年 (18+)",
   "web.story.confirm_delete": "删除这一项？删除后不能恢复。",
   "web.story.then_specs": "保存后，运行“生成规格”这一步，改动才会同步到生成规格。",
   "web.story.dialogue_of_shot": "这个镜头里的台词",

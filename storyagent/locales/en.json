@@ -982,6 +982,7 @@
   "web.cancel": "Cancel",
   "web.delete": "Delete",
   "web.story.edit_hint": "Change anything the AI wrote. After editing, use “Run this stage” on Generation specs so prompts follow the story; specs you edited yourself are never overwritten.",
+  "web.story.confirm_all_adult": "Confirm all characters 18+",
   "web.story.confirm_delete": "Delete this item? It cannot be undone.",
   "web.story.then_specs": "Saved changes reach the generation specs when you run the Generation specs stage.",
   "web.story.dialogue_of_shot": "Spoken lines in this shot",

@@ -284,8 +284,9 @@ export interface paths {
         /**
          * Rate One Asset
          * @description Set the rating of one asset by hand (nothing is rated by its model or plan). The file moves between the
-         *     vault and the open folders when the ratings keep files in different places. Needs to be allowed to see both
-         *     ratings (unlocked for a restricted one); written to the audit trail.
+         *     vault and the open folders when the ratings keep files in different places. Moving an asset to a *more* restricted
+         *     rating only takes it out of sight, so a locked session may do that; revealing it again (a lower rating) needs the
+         *     unlock and the age of both ratings. Written to the audit trail.
          */
         put: operations["rate_one_asset_api_assets__asset_id__rating_put"];
         post?: never;
@@ -1454,6 +1455,26 @@ export interface paths {
         put?: never;
         /** Create Character */
         post: operations["create_character_api_projects__project_id__characters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/characters/confirm-adult": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm All Adults
+         * @description Mark every character of the project as adult-confirmed (18+) and audit it.
+         */
+        post: operations["confirm_all_adults_api_projects__project_id__characters_confirm_adult_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11148,6 +11169,39 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_all_adults_api_projects__project_id__characters_confirm_adult_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
                     };
                 };
             };
