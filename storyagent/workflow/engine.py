@@ -189,7 +189,9 @@ class WorkflowEngine:
             self.state.set_stage(project_id, stage, before["status"], error_code=before["error_code"],
                                  error_message=before["error_message"], episode=episode, outdate=False)
             return summary
-        self.state.set_stage(project_id, stage, "completed", summary=summary, episode=episode)
+        keep_downstream = bool((params or {}).get("keep_downstream"))
+        self.state.set_stage(project_id, stage, "completed", summary=summary, episode=episode,
+                             outdate=not keep_downstream)
         return summary
 
     def plan(self, project_id: int, stages: list[str] | None, params: dict[str, Any] | None) -> tuple[

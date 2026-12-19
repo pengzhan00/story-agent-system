@@ -184,6 +184,7 @@ export function WorkflowPanel({ id }: { id: number }) {
   const review = useReviewScript(id);
   const [premise, setPremise] = useState<string | null>(null);
   const [force, setForce] = useState(false);
+  const [keepDownstream, setKeepDownstream] = useState(false);
   const [planning, setPlanning] = useState(false);
 
   const planTier = useMeta().data?.pipelines.find((p) => p.name === project.data?.pipeline)?.tier ?? "draft";
@@ -324,7 +325,14 @@ export function WorkflowPanel({ id }: { id: number }) {
       <Revisions id={id} episode={episode} busy={active !== null} refreshKey={`${active?.id ?? ""}:${last?.id ?? ""}:${last?.status ?? ""}`} />
 
       <section className="card stack">
-        <h2>{t("web.workflow.stages")}</h2>
+        <div className="row">
+          <h2>{t("web.workflow.stages")}</h2>
+          <span className="spacer" />
+          <label className="check">
+            <input type="checkbox" checked={keepDownstream} onChange={(e) => setKeepDownstream(e.target.checked)} />
+            <span>{t("web.workflow.keep_downstream")}</span>
+          </label>
+        </div>
         {!active && last && last.status !== "completed" ? (
           <div>
             <StatusChip status={last.status} />
@@ -343,7 +351,10 @@ export function WorkflowPanel({ id }: { id: number }) {
               <button
                 className="link"
                 disabled={!!active || start.isPending || !text.trim()}
-                onClick={() => start.mutate({ stages: [s.stage], params: force ? { force: true } : {} })}
+                onClick={() => start.mutate({
+                  stages: [s.stage],
+                  params: { ...(force ? { force: true } : {}), ...(keepDownstream ? { keep_downstream: true } : {}) },
+                })}
               >
                 {t("web.workflow.run_stage")}
               </button>

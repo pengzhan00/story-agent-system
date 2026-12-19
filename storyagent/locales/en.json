@@ -727,6 +727,7 @@
   "web.workflow.save_first": "Save the premise first.",
   "web.workflow.stages": "Stages",
   "web.workflow.run_stage": "Run this stage",
+  "web.workflow.keep_downstream": "Keep downstream stages unchanged (do not mark stale)",
   "web.workflow.last_run": "Last run took {time}.",
   "web.story.parts": "Story parts",
   "web.story.characters": "Characters",

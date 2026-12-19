@@ -471,3 +471,18 @@ def test_each_sound_cue_of_a_shot_becomes_an_english_effect_spec(tmp_path: Path)
         assert spec.text_payload == "door"                                   # the creator's wording is kept
         assert spec.prompt == "a heavy wooden door knocked, crisp, dry foley" and spec.params == {"duration": 2.5}
     assert not any(s.subject_type == "sfx.cue" for s in sp.list_current(pid))   # the old list is no longer made
+
+
+def test_keep_downstream_prevents_marking_later_stages_stale(tmp_path: Path) -> None:
+    engine, _, _ = make_engine(tmp_path)
+    pid = new_project(engine)
+    engine.run(pid, None, {})
+    engine.run_stage(pid, "cast", {"keep_downstream": True})
+    by_stage = {s["stage"]: s["status"] for s in engine.state.stages(pid)}
+    assert by_stage["cast"] == "completed"
+    assert by_stage["script"] == "completed"
+    assert by_stage["specs"] == "completed"
+    engine.run_stage(pid, "cast")
+    by_stage = {s["stage"]: s["status"] for s in engine.state.stages(pid)}
+    assert by_stage["script"] == "stale"
+    assert by_stage["specs"] == "stale"

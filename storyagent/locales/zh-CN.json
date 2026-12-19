@@ -727,6 +727,7 @@
   "web.workflow.save_first": "先保存故事设定。",
   "web.workflow.stages": "阶段",
   "web.workflow.run_stage": "只做这一步",
+  "web.workflow.keep_downstream": "保持后续步骤不变（不标为过期）",
   "web.workflow.last_run": "上次运行用时 {time}。",
   "web.story.parts": "故事内容",
   "web.story.characters": "角色",
