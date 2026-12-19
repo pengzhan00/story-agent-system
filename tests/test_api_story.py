@@ -176,6 +176,31 @@ def test_a_project_with_a_run_in_progress_cannot_be_trashed(client: TestClient) 
     assert client.delete(f"/api/projects/{pid}").status_code == 409
 
 
+def test_a_trashed_project_can_be_purged_and_bin_emptied(client: TestClient, fsettings: Settings) -> None:
+    pid = new_project(client)
+    assert client.post(f"/api/projects/{pid}/purge").status_code == 409          # must be trashed first
+    media = fsettings.home / "media" / "test_clip.mp4"
+    media.parent.mkdir(parents=True, exist_ok=True)
+    media.write_bytes(b"video")
+    db = Database(fsettings.db_path)
+    with db.transaction() as conn:
+        conn.execute(
+            "INSERT INTO media_assets(id, project_id, kind, slot, path, sha256, bytes, version, is_current)"
+            " VALUES ('a1', ?, 'compose.assemble', 'episode_01', 'media/test_clip.mp4', 'h', 5, 1, 1)",
+            (pid,))
+    assert client.delete(f"/api/projects/{pid}").json()["status"] == "trashed"
+    res = client.post(f"/api/projects/{pid}/purge")
+    assert res.status_code == 200 and res.json() == {"purged": 1, "files": 1}
+    assert not media.exists()
+    assert client.get(f"/api/projects/{pid}").status_code == 404
+
+    p2 = new_project(client)
+    client.delete(f"/api/projects/{p2}")
+    emptied = client.post("/api/projects/purge-trash")
+    assert emptied.status_code == 200 and emptied.json()["purged"] == 1
+    assert client.get("/api/projects?trashed=true").json() == []
+
+
 def test_script_review_over_the_api(client: TestClient, fsettings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     from storyagent.api import routes_workflow
 

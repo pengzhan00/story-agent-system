@@ -194,6 +194,63 @@ class ProjectStore:
     def restore(self, project_id: int) -> Project:
         return self._set_status(project_id, "draft", from_status="trashed")
 
+    def purge(self, project_id: int) -> int:
+        """Hard-delete a trashed project, its DB records, and its unshared media files. Returns deleted file count."""
+        with self.db.transaction() as conn:
+            current = self.get(project_id)
+            if current.status != "trashed":
+                raise ProjectStateError(f"project {project_id} is not trashed")
+            busy = conn.execute("SELECT 1 FROM workflow_runs WHERE project_id=? AND status IN ('queued','running')",
+                                (project_id,)).fetchone()
+            if busy is not None:
+                raise ProjectStateError(f"project {project_id} has a run in progress; cancel it first")
+            # Keep any asset row referenced by the public library; unlink it from the project first.
+            conn.execute(
+                "UPDATE media_assets SET project_id=NULL, shot_id=NULL"
+                " WHERE project_id=? AND id IN (SELECT asset_id FROM library_items WHERE asset_id IS NOT NULL)",
+                (project_id,))
+            paths = [
+                r["path"] for r in conn.execute(
+                    "SELECT path FROM media_assets WHERE project_id=? AND path IS NOT NULL AND path != ''",
+                    (project_id,)).fetchall()
+            ]
+            # Clean up tables whose FK to projects/media_jobs/media_assets does not cascade.
+            conn.execute(
+                "DELETE FROM asset_relations WHERE parent_id IN (SELECT id FROM media_assets WHERE project_id=?)"
+                " OR child_id IN (SELECT id FROM media_assets WHERE project_id=?)",
+                (project_id, project_id))
+            conn.execute(
+                "DELETE FROM asset_selections WHERE asset_id IN (SELECT id FROM media_assets WHERE project_id=?)",
+                (project_id,))
+            conn.execute(
+                "UPDATE control_nodes SET job_id=NULL WHERE job_id IN (SELECT id FROM media_jobs WHERE project_id=?)",
+                (project_id,))
+            conn.execute(
+                "UPDATE control_attempts SET job_id=NULL"
+                " WHERE job_id IN (SELECT id FROM media_jobs WHERE project_id=?)",
+                (project_id,))
+            conn.execute("UPDATE control_runs SET project_id=NULL WHERE project_id=?", (project_id,))
+            conn.execute("UPDATE publications SET project_id=NULL WHERE project_id=?", (project_id,))
+            conn.execute("DELETE FROM workflow_snapshots WHERE project_id=?", (project_id,))
+            conn.execute("DELETE FROM projects WHERE id=?", (project_id,))
+        removed = 0
+        for rel in paths:
+            target = self.settings.home / rel
+            if target.exists():
+                target.unlink(missing_ok=True)
+                removed += 1
+        return removed
+
+    def purge_trash(self) -> tuple[int, int]:
+        """Hard-delete every trashed project. Returns ``(projects_purged, files_removed)``."""
+        ids = [p.id for p in self.list(trashed=True)]
+        files = 0
+        purged = 0
+        for pid in ids:
+            files += self.purge(pid)
+            purged += 1
+        return purged, files
+
     def _set_status(self, project_id: int, status: str, *, from_status: str | None) -> Project:
         with self.db.transaction() as conn:
             current = self.get(project_id)

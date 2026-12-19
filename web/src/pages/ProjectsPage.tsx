@@ -22,6 +22,19 @@ export function ProjectsPage() {
       <div className="row">
         <h1>{bin ? t("web.projects.bin") : t("web.projects.title")}</h1>
         <span className="spacer" />
+        {bin && projects.data && projects.data.length > 0 ? (
+          <button
+            type="button"
+            className="danger"
+            disabled={binActions.purgeTrash.isPending}
+            onClick={() => {
+              if (!window.confirm(t("web.projects.confirm_purge_bin", { count: projects.data.length }))) return;
+              binActions.purgeTrash.mutate();
+            }}
+          >
+            {t("web.projects.purge_bin")}
+          </button>
+        ) : null}
         <button type="button" onClick={() => setBin(!bin)}>
           {bin ? t("web.projects.live") : t("web.projects.bin")}
         </button>
@@ -33,7 +46,7 @@ export function ProjectsPage() {
       {projects.data && projects.data.length === 0 ? (
         <p className="empty">{bin ? t("web.projects.bin_empty") : t("web.projects.empty")}</p>
       ) : null}
-      <ErrorNote error={binActions.restore.error} />
+      <ErrorNote error={binActions.restore.error ?? binActions.purge.error ?? binActions.purgeTrash.error} />
       <ul className="grid">
         {projects.data?.map((p) => (
           <li key={p.id} className="card project-card">
@@ -69,9 +82,22 @@ export function ProjectsPage() {
                 </Link>
               ) : null}
               {bin ? (
-                <button type="button" onClick={() => binActions.restore.mutate(p.id)} disabled={binActions.restore.isPending}>
-                  {t("web.projects.restore")}
-                </button>
+                <>
+                  <button type="button" onClick={() => binActions.restore.mutate(p.id)} disabled={binActions.restore.isPending || binActions.purge.isPending}>
+                    {t("web.projects.restore")}
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    disabled={binActions.purge.isPending || binActions.restore.isPending}
+                    onClick={() => {
+                      if (!window.confirm(t("web.projects.confirm_purge", { name: p.name }))) return;
+                      binActions.purge.mutate(p.id);
+                    }}
+                  >
+                    {t("web.projects.purge")}
+                  </button>
+                </>
               ) : null}
             </div>
           </li>

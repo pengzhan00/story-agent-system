@@ -64,6 +64,8 @@ export function useProjectBin() {
   return {
     trash: useMutation({ mutationFn: (id: number) => api<Project>(`/api/projects/${id}`, { method: "DELETE" }), onSuccess: done }),
     restore: useMutation({ mutationFn: (id: number) => post<Project>(`/api/projects/${id}/restore`), onSuccess: done }),
+    purge: useMutation({ mutationFn: (id: number) => post<{ purged: number; files: number }>(`/api/projects/${id}/purge`), onSuccess: done }),
+    purgeTrash: useMutation({ mutationFn: () => post<{ purged: number; files: number }>("/api/projects/purge-trash"), onSuccess: done }),
   };
 }
 
