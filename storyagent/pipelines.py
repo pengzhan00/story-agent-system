@@ -140,6 +140,15 @@ def describe(settings: Settings, pipeline: str, choices: Mapping[str, Any] | Non
     for kind, ref in models.items():
         if cfg.policy(model_rating(settings, ref)).rank > cfg.policy(project_rating).rank and kind in picked:
             notes.append({"code": "rated_model", "kind": kind, "model": ref})
+    wf = plan.workflow
+    if str(wf.get("sfw_image_model") or ""):
+        notes.append({"code": "sfw_route", "kind": "image.generate", "model": str(wf["sfw_image_model"])})
+        if str(wf.get("sfw_edit_model") or ""):
+            notes.append({"code": "sfw_edit_route", "kind": "image.edit", "model": str(wf["sfw_edit_model"])})
+    elif project_rating != "general" and str(wf.get("adult_image_model") or ""):
+        notes.append({"code": "adult_route", "kind": "image.generate", "model": str(wf["adult_image_model"])})
+        if str(wf.get("adult_edit_model") or ""):
+            notes.append({"code": "adult_edit_route", "kind": "image.edit", "model": str(wf["adult_edit_model"])})
     return {"plan": plan.name, "rows": rows, "notes": notes, "overridden": bool(picked)}
 
 
