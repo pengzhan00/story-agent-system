@@ -15,4 +15,8 @@ Visual style of the film: $style
 
 Give: a visual description, the lighting (time, sources, colour temperature), colour palette, atmosphere, key set
 elements and props, camera notes (good angles), `image_prompt` = one English paragraph of the empty location as an
-establishing shot, and `prompt_template` = the same with {time_of_day}, {weather} placeholders."""
+establishing shot, and `prompt_template` = the same with {time_of_day}, {weather} placeholders.
+
+Unless the story explicitly demands a dark or abandoned setting, design clean, appealing, well-lit spaces with natural
+daylight or warm balanced interior lighting, clear depth, and readable textures — avoid dingy, cramped, or dimly lit
+charcoal-dark rooms."""

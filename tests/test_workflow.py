@@ -486,3 +486,27 @@ def test_keep_downstream_prevents_marking_later_stages_stale(tmp_path: Path) -> 
     by_stage = {s["stage"]: s["status"] for s in engine.state.stages(pid)}
     assert by_stage["script"] == "stale"
     assert by_stage["specs"] == "stale"
+
+
+def test_adult_image_model_routes_only_intimate_shots_on_restricted_projects(tmp_path: Path) -> None:
+    from storyagent.workflow.media import keyframe_edit_model, scene_modes
+    from storyagent.workflow.seed import _keyframe_model
+
+    engine, _, _ = make_engine(tmp_path)
+    pid = new_project(engine)
+    engine.projects.update(pid, rating="restricted")
+    img_ref = next(k for k, m in engine.settings.models.items() if m.kind == "image.generate")
+    edit_ref = next((k for k, m in engine.settings.models.items() if m.kind == "image.edit"), "")
+    engine.settings.workflow["adult_image_model"] = img_ref
+    if edit_ref:
+        engine.settings.workflow["adult_edit_model"] = edit_ref
+    engine.settings.workflow["adult_scene_types"] = ["intimate"]
+    ctx = type("Ctx", (), {"settings": engine.settings, "project": engine.projects.get(pid)})()
+    assert _keyframe_model(ctx, {"scene_type": "dialogue"}) == ""
+    assert _keyframe_model(ctx, {"scene_type": "intimate"}) == img_ref
+    engine.run(pid, None, {})
+    spec = next(s for s in engine.spec_store.list_current(pid) if s.subject_type == "shot.keyframe")
+    edited = engine.spec_store.edit(pid, "shot.keyframe", spec.subject_id, model_ref=img_ref)
+    if edit_ref:
+        modes = scene_modes(engine.store, pid)
+        assert keyframe_edit_model(engine.settings, edited, modes) in ("", edit_ref)

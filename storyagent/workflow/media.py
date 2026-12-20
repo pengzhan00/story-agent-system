@@ -483,8 +483,9 @@ def compose_wanted(settings: Settings, modes: dict[str, str], spec: SpecRecord) 
 
 
 def _edit_model_for(settings: Settings, spec: SpecRecord) -> Any:
-    """Resolve the image.edit model for a shot keyframe: explicit edit model, else ``sfw_edit_model`` when the shot
-    was routed to ``sfw_image_model``, else the plan's default ``image.edit`` model."""
+    """Resolve the image.edit model for a shot keyframe: explicit edit model, else ``sfw_edit_model`` /
+    ``adult_edit_model`` when the shot was routed to ``sfw_image_model`` / ``adult_image_model``, else the plan's
+    default ``image.edit`` model."""
     try:
         if spec.model_ref:
             own = settings.model(spec.model_ref)
@@ -494,6 +495,10 @@ def _edit_model_for(settings: Settings, spec: SpecRecord) -> Any:
             sfw_edit = str(settings.workflow.get("sfw_edit_model") or "")
             if sfw and sfw_edit and spec.model_ref == sfw:
                 return settings.model(sfw_edit)
+            adult = str(settings.workflow.get("adult_image_model") or "")
+            adult_edit = str(settings.workflow.get("adult_edit_model") or "")
+            if adult and adult_edit and spec.model_ref == adult:
+                return settings.model(adult_edit)
         return settings.default_model(MediaKind.IMAGE_EDIT.value)
     except ConfigError:
         return None

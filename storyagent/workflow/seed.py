@@ -90,14 +90,18 @@ class Seeder:
 
 
 def _keyframe_model(ctx: Ctx, shot: dict[str, Any]) -> str:
-    """The picture model a shot's keyframe is routed to, '' = the plan's own. A plan that names ``sfw_image_model``
-    sends every shot of a scene that is not one of ``adult_scene_types`` there: an adult checkpoint draws people
-    undressed whatever the prompt says, so the dressed scenes of a restricted project go to a general model."""
-    sfw = str(ctx.settings.workflow.get("sfw_image_model") or "")
-    if not sfw:
-        return ""
+    """The picture model a shot's keyframe is routed to, '' = the plan's own.
+    - When ``sfw_image_model`` is set (e.g. an adult plan whose default is Lustify), non-adult scenes route there.
+    - When ``adult_image_model`` is set on a restricted project, adult scenes route there instead."""
     adult = {str(t) for t in ctx.settings.workflow.get("adult_scene_types") or ()}
-    return "" if str(shot.get("scene_type") or "") in adult else sfw
+    is_adult = str(shot.get("scene_type") or "") in adult
+    sfw = str(ctx.settings.workflow.get("sfw_image_model") or "")
+    if sfw:
+        return "" if is_adult else sfw
+    adult_model = str(ctx.settings.workflow.get("adult_image_model") or "")
+    if adult_model and ctx.project.rating != "general" and is_adult:
+        return adult_model
+    return ""
 
 
 _COSTUME = re.compile(r"\b(wears|wearing|dressed in|dons|dresses)\b", re.IGNORECASE)

@@ -11,4 +11,8 @@ prompt = """Define the visual style of "$title" ($genre, $tone). Style keywords:
 
 Give: a palette name with 3-5 primary and 2-3 secondary colours (name, hex, use), the lighting style, atmosphere, the
 overall camera style, `visual_style` = one English line to append to every image prompt, and `negative_prompt` = English
-things to avoid."""
+things to avoid.
+
+Unless the story explicitly calls for horror or film noir, keep the visual style bright, clean, and appealing: warm natural
+skin tones, balanced soft key light, clear readable midtones and backgrounds, and avoid dark/muddy/underexposed shadows,
+gloomy desaturated monochrome, or harsh neon colour casts."""
