@@ -79,5 +79,16 @@ export function useLibraryActions() {
         post<{ queued: number; updated: number; skipped: number; job_ids: string[] }>("/api/assets/batch-redo", body),
       onSuccess: refresh,
     }),
+    inpaint: useMutation({
+      mutationFn: (p: { assetId: string; mask_data_url: string; instruction: string; prompt?: string; n_candidates?: number; tier?: string }) =>
+        post<{ queued: number; job_ids: string[]; prompt: string }>(`/api/assets/${p.assetId}/inpaint`, {
+          mask_data_url: p.mask_data_url,
+          instruction: p.instruction,
+          prompt: p.prompt ?? "",
+          n_candidates: p.n_candidates ?? 1,
+          tier: p.tier ?? "final",
+        }),
+      onSuccess: refresh,
+    }),
   };
 }

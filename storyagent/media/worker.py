@@ -579,6 +579,21 @@ class Worker:
                 shutil.move(str(src), dest)
             else:
                 shutil.copy2(src, dest)
+            if (
+                dest.suffix.lower() in _IMAGE_EXT
+                and isinstance(job.inputs.get("mask_path"), str)
+                and isinstance(job.inputs.get("source_path"), str)
+            ):
+                from .inpaint import composite_with_mask
+
+                composite_with_mask(
+                    s,
+                    base=s.home / str(job.inputs["source_path"]),
+                    overlay=dest,
+                    mask=s.home / str(job.inputs["mask_path"]),
+                    out=dest,
+                    feather_px=int(job.inputs.get("feather_px") or 12),
+                )
             sha = hashlib.sha256()
             with dest.open("rb") as fh:
                 for chunk in iter(lambda: fh.read(1 << 20), b""):

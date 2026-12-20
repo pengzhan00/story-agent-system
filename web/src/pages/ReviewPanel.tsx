@@ -7,6 +7,7 @@ import { useSpecs } from "../api/specs";
 import type { Asset, Spec } from "../api/types";
 import { AssetPreview } from "../components/Candidates";
 import { ErrorNote } from "../components/ErrorNote";
+import { InpaintDialog } from "../components/InpaintDialog";
 import { KeyframeStrip } from "../components/KeyframeStrip";
 import { useT } from "../i18n";
 import { labeler } from "../lib/labels";
@@ -141,6 +142,7 @@ function ShotReview({ pid, shot }: { pid: number; shot: ReviewShot }) {
   const actions = useReviewActions(pid);
   const [takeId, setTakeId] = useState("");
   const [body, setBody] = useState("");
+  const [inpaintAsset, setInpaintAsset] = useState<Asset | null>(null);
   const kindLabel = labeler(t, "media.kind");
   const specOf = (id: string | null | undefined): Spec | undefined => specs.data?.find((s) => s.id === id);
   const take = shot.assets.find((a) => a.id === (takeId || shot.assets[0]?.id));
@@ -160,11 +162,19 @@ function ShotReview({ pid, shot }: { pid: number; shot: ReviewShot }) {
         {shot.assets.length === 0 ? <p className="empty">{t("web.review.no_takes")}</p> : null}
         {shot.assets.map((a) => (
           <div key={a.id} className="stack">
-            <span className="small muted">{kindLabel(a.kind)}</span>
+            <div className="row">
+              <span className="small muted">{kindLabel(a.kind)}</span>
+              {a.kind.startsWith("image.") ? (
+                <button type="button" className="link small" onClick={() => setInpaintAsset(a as Asset)}>
+                  {t("web.inpaint.title")}
+                </button>
+              ) : null}
+            </div>
             <AssetPreview asset={a as Asset} />
           </div>
         ))}
       </div>
+      {inpaintAsset ? <InpaintDialog asset={inpaintAsset} onClose={() => setInpaintAsset(null)} /> : null}
       {canWrite && shot.assets.length > 0 ? (
         <form className="stack" onSubmit={submit}>
           <label className="field">

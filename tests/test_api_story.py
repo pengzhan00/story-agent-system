@@ -511,3 +511,42 @@ def test_batch_redo_assets_rewrites_prompts_and_queues_jobs(
     from storyagent.media.specs import SpecStore
     latest = SpecStore(db, fsettings).current(pid, "shot.keyframe", spec["subject_id"])
     assert latest is not None and latest.prompt == "bright warm daylight, natural hands"
+
+
+def test_inpaint_asset_saves_mask_and_queues_image_edit(
+    client: TestClient, fsettings: Settings, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import base64
+
+    from storyagent.agents.runner import AgentResult, AgentRunner
+
+    pid = new_project(client)
+    started(client, pid)
+    run_to_end(fsettings)
+    db = Database(fsettings.db_path)
+    img = fsettings.home / "media" / "orig.png"
+    img.parent.mkdir(parents=True, exist_ok=True)
+    png_bytes = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    )
+    img.write_bytes(png_bytes)
+    with db.transaction() as conn:
+        conn.execute(
+            "INSERT INTO media_assets(id, project_id, shot_id, kind, slot, path, sha256, bytes, version, is_current)"
+            " VALUES ('img1', ?, 1, 'image.generate', 'main', 'media/orig.png', 'h', 5, 1, 1)", (pid,))
+    monkeypatch.setattr(
+        AgentRunner, "run",
+        lambda self, name, vars_, **kw: AgentResult(
+            data={"text": "Edit <Picture 1>: fix the right hand fingers cleanly"},
+            agent=name, role="prompter", prompt="",
+        ),
+    )
+    mask_url = "data:image/png;base64," + base64.b64encode(png_bytes).decode()
+    res = client.post("/api/assets/img1/inpaint", json={
+        "mask_data_url": mask_url, "instruction": "fix extra fingers", "n_candidates": 1, "tier": "draft",
+    })
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["queued"] == 1 and (fsettings.home / body["mask_path"]).is_file()
+    job = db.conn.execute("SELECT kind, inputs FROM media_jobs WHERE id=?", (body["job_ids"][0],)).fetchone()
+    assert job["kind"] == "image.edit" and body["mask_path"] in job["inputs"]

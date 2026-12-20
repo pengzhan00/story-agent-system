@@ -9,6 +9,7 @@ import { useContentStatus } from "../api/content";
 import { AssetPreview } from "../components/Candidates";
 import { useReveal } from "../components/ContentReveal";
 import { ErrorNote } from "../components/ErrorNote";
+import { InpaintDialog } from "../components/InpaintDialog";
 import { AdoptToShot } from "../components/AdoptToShot";
 import { MakeProject } from "../components/MakeProject";
 import { ProjectScripts } from "../components/ProjectScripts";
@@ -153,6 +154,7 @@ function AssetCard({
   const setRating = (rating: string) => rate.mutate({ id: asset.id, rating });
   const [filing, setFiling] = useState(false);
   const [open, setOpen] = useState(false);
+  const [inpainting, setInpainting] = useState(false);
   const cat = categoryOf(asset);
   const targets = targetsFor(modules ?? [], mediaOfAsset(asset));
   const model = (asset.provenance?.["model"] as { ref?: string } | undefined)?.ref ?? "";
@@ -181,6 +183,11 @@ function AssetCard({
           <Link className="link" to={`/projects/${asset.project_id}/review?shot=${asset.shot_id}`}>
             {t("web.library.review_shot")}
           </Link>
+        ) : null}
+        {cat === "image" ? (
+          <button type="button" className="link" onClick={() => setInpainting(true)}>
+            {t("web.inpaint.title")}
+          </button>
         ) : null}
         {shownHere ? (
           <button className="link" onClick={() => hide(asset.id)}>
@@ -240,6 +247,7 @@ function AssetCard({
         </>
       ) : null}
       <ErrorNote error={trash.error ?? rate.error} />
+      {inpainting ? <InpaintDialog asset={asset} onClose={() => setInpainting(false)} /> : null}
     </li>
   );
 }

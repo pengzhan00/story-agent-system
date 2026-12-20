@@ -10,9 +10,10 @@ from pydantic import BaseModel, Field
 
 from storyagent.agents.runner import AgentRunner
 from storyagent.content import mask_thumbnail, rate_asset
-from storyagent.domain.enums import QualityTier
+from storyagent.domain.enums import MediaKind, QualityTier
 from storyagent.llm.errors import LLMError
 from storyagent.llm.router import LLMRouter
+from storyagent.media.inpaint import save_mask_data_url
 from storyagent.media.ledger import NewAsset
 from storyagent.util import home_file, new_id
 
@@ -266,6 +267,93 @@ def batch_redo_assets(body: BatchRedoBody, request: Request) -> dict[str, Any]:
         )
         job_ids.extend(j.id for j in jobs)
     return {"queued": len(job_ids), "updated": updated, "skipped": skipped, "job_ids": job_ids}
+
+
+class InpaintBody(BaseModel):
+    mask_data_url: str = Field(min_length=20)
+    instruction: str = Field(min_length=1)
+    prompt: str = ""
+    feather_px: int = Field(default=12, ge=0, le=64)
+    n_candidates: int = Field(default=1, ge=1, le=4)
+    tier: QualityTier = QualityTier.FINAL
+
+
+@router.post("/assets/{asset_id}/inpaint")
+def inpaint_asset(asset_id: str, body: InpaintBody, request: Request) -> dict[str, Any]:
+    """Queue a mask-composited local inpaint job for an image asset using an image.edit model."""
+    ctx = ctx_of(request)
+    a = ctx.ledger.get_asset(asset_id)
+    if not a.kind.startswith("image."):
+        raise ApiError(422, "invalid", "only image assets support local inpainting")
+    try:
+        mask_rel = save_mask_data_url(ctx.settings.home, a.id, body.mask_data_url)
+    except ValueError as exc:
+        raise ApiError(422, "invalid", str(exc)) from exc
+    edit_prompt = body.prompt.strip()
+    if not edit_prompt:
+        base_prompt = ""
+        if a.spec_id:
+            try:
+                base_prompt = ctx.specs.get(a.spec_id).prompt
+            except Exception:  # noqa: BLE001
+                base_prompt = ""
+        prompt_text = base_prompt or body.instruction.strip()
+        try:
+            res = AgentRunner(ctx.settings, LLMRouter(ctx.settings, ctx.db)).run(
+                "prompt.suggest",
+                {
+                    "purpose": "image",
+                    "text": prompt_text,
+                    "style": "plain",
+                    "instruction": (
+                        f"Edit only the masked region of <Picture 1>: {body.instruction.strip()}. "
+                        "Keep everything else in <Picture 1> unchanged."
+                    ),
+                    "language": "English",
+                },
+                project_id=a.project_id,
+            )
+            edit_prompt = str(res.data.get("text", "")).strip()
+        except LLMError as exc:
+            raise ApiError(502, f"llm.{exc.code}", exc.message) from exc
+    if "<Picture 1>" not in edit_prompt:
+        edit_prompt = f"Edit <Picture 1>: {edit_prompt}"
+    cfg = ctx.settings
+    proj_settings: dict[str, Any] | None = None
+    if a.project_id is not None:
+        from storyagent.api.routes_workflow import project_settings_for
+
+        cfg = project_settings_for(ctx.settings, ctx.db, a.project_id)
+        proj_settings = ctx.projects.get(a.project_id).settings
+    model_ref = str(cfg.workflow.get("sfw_edit_model") or "") or cfg.default_model(MediaKind.IMAGE_EDIT.value).ref
+    model = cfg.model(model_ref)
+    from storyagent.media.contracts import MediaJob
+
+    job_ids: list[str] = []
+    for idx in range(body.n_candidates):
+        job, _ = ctx.ledger.enqueue(
+            MediaJob(
+                kind=MediaKind.IMAGE_EDIT,
+                model_ref=model.ref,
+                project_id=a.project_id,
+                shot_id=a.shot_id,
+                spec_id=a.spec_id,
+                spec_version=a.spec_version,
+                slot=a.slot,
+                tier=body.tier,
+                seed=None if body.n_candidates == 1 else (idx + 1) * 10007,
+                inputs={
+                    "refs": [f"asset:{a.id}"],
+                    "prompt": edit_prompt,
+                    "mask_path": mask_rel,
+                    "source_path": a.path,
+                    "feather_px": body.feather_px,
+                },
+            ),
+            project_settings=proj_settings,
+        )
+        job_ids.append(job.id)
+    return {"queued": len(job_ids), "job_ids": job_ids, "prompt": edit_prompt, "mask_path": mask_rel}
 
 
 @router.get("/projects/{project_id}/stale", response_model=list[StaleAsset], tags=["specs"])
