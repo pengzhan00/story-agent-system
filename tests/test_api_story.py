@@ -474,3 +474,40 @@ def test_a_run_is_looked_at_before_it_starts_and_refused_while_something_is_miss
     run = started(client, pid, params={"full": True, "visual_prompts": False})
     assert run["stages"][-2:] == ["produce", "compose"] and run["params"]["full"] is True
     assert client.get(f"/api/projects/{pid}/preflight?episodes=0").status_code == 422
+
+
+def test_batch_redo_assets_rewrites_prompts_and_queues_jobs(
+    client: TestClient, fsettings: Settings, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from storyagent.agents.runner import AgentResult, AgentRunner
+
+    pid = new_project(client)
+    started(client, pid)
+    run_to_end(fsettings)
+    db = Database(fsettings.db_path)
+    spec = db.conn.execute(
+        "SELECT id, subject_id FROM gen_specs WHERE project_id=? AND subject_type='shot.keyframe' LIMIT 1", (pid,),
+    ).fetchone()
+    assert spec is not None
+    with db.transaction() as conn:
+        conn.execute(
+            "INSERT INTO media_assets(id, project_id, shot_id, spec_id, spec_version, kind, slot, path, sha256, bytes,"
+            " version, is_current) VALUES ('bad1', ?, ?, ?, 1, 'image.generate', 'main', 'x.png', 'h', 5, 1, 1)",
+            (pid, int(spec["subject_id"]), spec["id"]))
+
+    monkeypatch.setattr(
+        AgentRunner, "run",
+        lambda self, name, vars_, **kw: AgentResult(
+            data={"text": "bright warm daylight, natural hands"},
+            agent=name, role="prompter", prompt="",
+        ),
+    )
+    res = client.post("/api/assets/batch-redo", json={
+        "asset_ids": ["bad1"], "instruction": "make it bright", "n_candidates": 2, "tier": "draft",
+    })
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["updated"] == 1 and body["queued"] == 2 and body["skipped"] == 0
+    from storyagent.media.specs import SpecStore
+    latest = SpecStore(db, fsettings).current(pid, "shot.keyframe", spec["subject_id"])
+    assert latest is not None and latest.prompt == "bright warm daylight, natural hands"

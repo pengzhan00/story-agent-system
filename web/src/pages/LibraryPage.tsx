@@ -177,6 +177,11 @@ function AssetCard({
         <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? t("web.library.hide_details") : t("web.library.show_details")}
         </button>
+        {asset.project_id && asset.shot_id ? (
+          <Link className="link" to={`/projects/${asset.project_id}/review?shot=${asset.shot_id}`}>
+            {t("web.library.review_shot")}
+          </Link>
+        ) : null}
         {shownHere ? (
           <button className="link" onClick={() => hide(asset.id)}>
             {t("web.content.hide")}
@@ -389,6 +394,10 @@ export function LibraryPage() {
   };
   const selCount = shown.filter((a) => selected.has(a.id)).length;
   const batch = useLibraryActions();
+  const [reworkOpen, setReworkOpen] = useState(false);
+  const [reworkNote, setReworkNote] = useState("");
+  const [reworkCount, setReworkCount] = useState(1);
+  const [reworkTier, setReworkTier] = useState<"draft" | "preview" | "final">("final");
   return (
     <div className="stack">
       <h1>{t("web.library.title")}</h1>
@@ -456,6 +465,9 @@ export function LibraryPage() {
               }}>
                 {t("web.creative.purge")}
               </button>
+              <button className="link" onClick={() => setReworkOpen((v) => !v)}>
+                {t("web.library.batch_redo")}
+              </button>
             </>
           ) : null}
           {scope !== "" && scope !== WORKSHOP ? (
@@ -468,8 +480,52 @@ export function LibraryPage() {
               {t("web.library.purge_project")}
             </button>
           ) : null}
-          <ErrorNote error={batch.trashMany.error ?? batch.purgeMany.error ?? batch.purgeProject.error} />
+          <ErrorNote error={batch.trashMany.error ?? batch.purgeMany.error ?? batch.purgeProject.error ?? batch.batchRedo.error} />
         </div>
+      ) : null}
+      {selCount > 0 && reworkOpen ? (
+        <section className="card stack">
+          <p className="muted small">{t("web.library.batch_redo_hint", { n: selCount })}</p>
+          <textarea rows={2} value={reworkNote} onChange={(e) => setReworkNote(e.target.value)} />
+          <div className="row">
+            <label className="field">
+              <span>{t("web.review.candidates")}</span>
+              <select value={reworkCount} onChange={(e) => setReworkCount(Number(e.target.value))}>
+                {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t("web.review.tier")}</span>
+              <select value={reworkTier} onChange={(e) => setReworkTier(e.target.value as "draft" | "preview" | "final")}>
+                {(["draft", "preview", "final"] as const).map((x) => (
+                  <option key={x} value={x}>{t(`media.tier.${x}`)}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="primary"
+              disabled={!reworkNote.trim() || batch.batchRedo.isPending}
+              onClick={() => batch.batchRedo.mutate({
+                asset_ids: shown.filter((a) => selected.has(a.id)).map((a) => a.id),
+                instruction: reworkNote.trim(),
+                n_candidates: reworkCount,
+                tier: reworkTier,
+              })}
+            >
+              {t("web.library.batch_redo_submit")}
+            </button>
+          </div>
+          {batch.batchRedo.data ? (
+            <p className="notice notice-ok small">
+              {t("web.library.batch_redo_done", {
+                updated: batch.batchRedo.data.updated,
+                queued: batch.batchRedo.data.queued,
+                skipped: batch.batchRedo.data.skipped,
+              })}
+            </p>
+          ) : null}
+        </section>
       ) : null}
       {tab === SCRIPTS ? (
         <ProjectScripts q={q} projectId={null} />

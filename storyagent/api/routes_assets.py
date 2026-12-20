@@ -2,12 +2,17 @@ from __future__ import annotations
 
 import hashlib
 import mimetypes
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 
+from storyagent.agents.runner import AgentRunner
 from storyagent.content import mask_thumbnail, rate_asset
+from storyagent.domain.enums import QualityTier
+from storyagent.llm.errors import LLMError
+from storyagent.llm.router import LLMRouter
 from storyagent.media.ledger import NewAsset
 from storyagent.util import home_file, new_id
 
@@ -207,6 +212,60 @@ def purge_asset_version(asset_id: str, request: Request) -> dict[str, int]:
     if a.spec_id is None or a.spec_version is None:
         return {"purged": 0}
     return {"purged": ledger.purge_version(a.spec_id, a.spec_version)}
+
+
+class BatchRedoBody(BaseModel):
+    asset_ids: list[str] = Field(min_length=1)
+    instruction: str = Field(min_length=1)
+    n_candidates: int = Field(default=1, ge=1, le=4)
+    tier: QualityTier = QualityTier.FINAL
+
+
+@router.post("/assets/batch-redo")
+def batch_redo_assets(body: BatchRedoBody, request: Request) -> dict[str, Any]:
+    """Rewrite prompts with AI for multiple selected assets and queue redo jobs."""
+    ctx = ctx_of(request)
+    router_ = LLMRouter(ctx.settings, ctx.db)
+    runner = AgentRunner(ctx.settings, router_)
+    job_ids: list[str] = []
+    updated = skipped = 0
+    seen_specs: set[str] = set()
+    for asset_id in body.asset_ids:
+        a = ctx.ledger.get_asset(asset_id)
+        if a.project_id is None or not a.spec_id or a.spec_id in seen_specs:
+            skipped += 1
+            continue
+        seen_specs.add(a.spec_id)
+        spec = ctx.specs.get(a.spec_id)
+        purpose = (
+            "image" if spec.kind.value.startswith("image")
+            else "video" if spec.kind.value.startswith("video")
+            else "text"
+        )
+        try:
+            res = runner.run(
+                "prompt.suggest",
+                {"purpose": purpose, "text": spec.prompt, "style": "plain",
+                 "instruction": body.instruction.strip(), "language": "English"},
+                project_id=a.project_id,
+            )
+        except LLMError as exc:
+            raise ApiError(502, f"llm.{exc.code}", exc.message) from exc
+        rewritten = str(res.data.get("text", "")).strip()
+        if rewritten and rewritten != spec.prompt:
+            ctx.specs.edit(
+                a.project_id, spec.subject_type, spec.subject_id, spec.slot,
+                prompt=rewritten, author="user", note=f"batch rework: {body.instruction.strip()[:100]}",
+            )
+        updated += 1
+        project = ctx.projects.get(a.project_id)
+        jobs = ctx.specs.regenerate(
+            a.project_id, spec.subject_type, spec.subject_id, spec.slot,
+            n_candidates=body.n_candidates, vary_seed=True, tier=body.tier,
+            shot_id=a.shot_id, project_settings=project.settings,
+        )
+        job_ids.extend(j.id for j in jobs)
+    return {"queued": len(job_ids), "updated": updated, "skipped": skipped, "job_ids": job_ids}
 
 
 @router.get("/projects/{project_id}/stale", response_model=list[StaleAsset], tags=["specs"])

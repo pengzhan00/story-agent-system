@@ -74,5 +74,10 @@ export function useLibraryActions() {
       mutationFn: () => post<{ purged: number; skipped: number }>("/api/assets/purge-trash"),
       onSuccess: refresh,
     }),
+    batchRedo: useMutation({
+      mutationFn: (body: { asset_ids: string[]; instruction: string; n_candidates?: number; tier?: string }) =>
+        post<{ queued: number; updated: number; skipped: number; job_ids: string[] }>("/api/assets/batch-redo", body),
+      onSuccess: refresh,
+    }),
   };
 }

@@ -14,6 +14,7 @@ export function PromptAssist({
   purpose,
   projectId,
   englishOnly = false,
+  defaultInstruction = "",
 }: {
   text: string;
   onApply: (next: string) => void;
@@ -21,11 +22,12 @@ export function PromptAssist({
   projectId?: number | null;
   /** The model reads English prompts only: Chinese text gets a one-click "translate and preview". */
   englishOnly?: boolean;
+  defaultInstruction?: string;
 }) {
   const t = useT();
   const assist = usePromptAssist();
   const [mode, setMode] = useState<"suggest" | "translate" | null>(null);
-  const [instruction, setInstruction] = useState("");
+  const [instruction, setInstruction] = useState(defaultInstruction);
   const [target, setTarget] = useState("en");
   const disabled = !text.trim() || assist.isPending;
 

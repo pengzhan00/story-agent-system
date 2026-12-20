@@ -63,7 +63,7 @@ function RedoForm({ note, spec, actions, onDone }: { note: Note; spec: Spec | un
       <label className="field">
         <span>{t("web.review.redo_prompt")}</span>
         <textarea rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-        <PromptAssist text={prompt} onApply={setPrompt} purpose={purposeOf(spec?.kind ?? "image.generate")} projectId={spec?.project_id} />
+        <PromptAssist text={prompt} onApply={setPrompt} purpose={purposeOf(spec?.kind ?? "image.generate")} projectId={spec?.project_id} defaultInstruction={note.body} />
       </label>
       <div className="row">
         <label className="field">
@@ -197,8 +197,9 @@ function ShotReview({ pid, shot }: { pid: number; shot: ReviewShot }) {
 /** Review: look at every shot's takes, leave notes, redo from a note, compare before and after, adopt the better take. */
 export function ReviewPanel({ id }: { id: number }) {
   const t = useT();
+  const initialShot = Number(new URLSearchParams(window.location.search).get("shot")) || null;
   const board = useReviewBoard(id);
-  const [shotId, setShotId] = useState<number | null>(null);
+  const [shotId, setShotId] = useState<number | null>(initialShot);
   const [view, setView] = useState<"list" | "strip">("list");
   const shots = board.data ?? [];
   const shot = shots.find((s) => s.shot_id === shotId) ?? shots[0];
