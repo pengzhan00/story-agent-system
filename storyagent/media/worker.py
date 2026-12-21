@@ -32,7 +32,7 @@ from storyagent.util import new_id
 
 from . import compliance, gate
 from .assetrefs import Resolver
-from .broker import CaffeinateGuard, select_next, system_available_gib
+from .broker import CaffeinateGuard, WaitReason, select_next, system_available_gib
 from .contracts import (
     Adapter,
     AdapterError,
@@ -152,6 +152,15 @@ class Worker:
                     break
             job, waiting = select_next(queued, led.running(), self.settings, resident_llms=resident,
                                        available_gib=available)
+            if job is None and policy == "auto" and not any(r.heavy for r in led.running()):
+                mem_blocked = [
+                    j for j in queued
+                    if waiting.get(j.id) == WaitReason.SYSTEM_MEMORY and (j.heavy or j.provider == "h3")
+                ]
+                if mem_blocked and self._release_idle_services(mem_blocked[0], lambda *_a, **_kw: None) > 0:
+                    available = system_available_gib() if check_memory else available
+                    job, waiting = select_next(queued, led.running(), self.settings, resident_llms=resident,
+                                               available_gib=available)
             for jid, reason in waiting.items():
                 led.note_waiting(jid, reason.value)
             if job is None:
@@ -323,22 +332,27 @@ class Worker:
             out.extend(p.resident())
         return out
 
-    def _release_idle_services(self, job: JobRecord, log_event: Callable[..., None]) -> None:
-        """Stop idle auto-start services that support port stop (e.g. oMLX / ACE-Step) before a heavy job."""
+    def _release_idle_services(self, job: JobRecord, log_event: Callable[..., None]) -> int:
+        """Stop idle launcher-managed auto-start services that support port stop before a heavy job."""
         from storyagent.launcher import Launcher, LaunchError
+        from storyagent.llm.router import active_llm_services
 
         active_providers = {j.provider for j in (*self.ledger.queued(), *self.ledger.running()) if j.id != job.id}
         active_providers.add(job.provider)
+        active_providers.update(active_llm_services(self.settings.home))
         launcher = Launcher(self.settings)
+        stopped = 0
         for name, spec in self.settings.launch.items():
             if name in active_providers or not spec.get("auto_start") or spec.get("stop") != "port":
                 continue
             try:
                 if launcher.status(name).state == "running":
-                    launcher.stop(name)
+                    launcher.stop(name, managed_only=True)
                     log_event("service_unloaded", service=name)
+                    stopped += 1
             except (LaunchError, OSError):
                 log.debug("could not stop idle service %s before heavy job %s", name, job.id, exc_info=True)
+        return stopped
 
     # -- one job ------------------------------------------------------------------------------
     def _project(self, project_id: int | None) -> tuple[str, dict[str, Any], str]:
@@ -582,17 +596,26 @@ class Worker:
             if (
                 dest.suffix.lower() in _IMAGE_EXT
                 and isinstance(job.inputs.get("mask_path"), str)
-                and isinstance(job.inputs.get("source_path"), str)
+                and isinstance(job.inputs.get("source_asset_id"), str)
             ):
-                from .inpaint import composite_with_mask
+                from .inpaint import composite_with_mask, resolve_inpaint_paths
 
+                base_path, mask_path = resolve_inpaint_paths(
+                    s,
+                    self.ledger,
+                    project_id=job.project_id,
+                    source_asset_id=str(job.inputs["source_asset_id"]),
+                    mask_rel=str(job.inputs["mask_path"]),
+                )
+                raw_feather = job.inputs.get("feather_px")
+                feather_px = 12 if raw_feather is None else int(raw_feather)
                 composite_with_mask(
                     s,
-                    base=s.home / str(job.inputs["source_path"]),
+                    base=base_path,
                     overlay=dest,
-                    mask=s.home / str(job.inputs["mask_path"]),
+                    mask=mask_path,
                     out=dest,
-                    feather_px=int(job.inputs.get("feather_px") or 12),
+                    feather_px=feather_px,
                 )
             sha = hashlib.sha256()
             with dest.open("rb") as fh:

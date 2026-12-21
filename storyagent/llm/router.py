@@ -1,12 +1,17 @@
 """Role -> (backend, model) routing, structured output with validation + repair, and the call audit log."""
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import json
 import logging
+import os
 import socket
+import subprocess
+import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -45,6 +50,46 @@ JSON_RULES = (
     "Respond with ONE valid JSON object and nothing else: no markdown, no code fences, no commentary. "
     "Keep every string on one line (use \\n for line breaks)."
 )
+
+
+def _lease_dir(home: Path) -> Path:
+    return home / "run" / "llm_leases"
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        res = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "pid="],
+            capture_output=True, text=True, timeout=2, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return bool(res.stdout.strip())
+
+
+def active_llm_services(home: Path, *, max_age_sec: float = 1800.0) -> set[str]:
+    """Return service names (e.g. ``omlx``, ``ollama``) with an active in-flight LLM call."""
+    lease_dir = _lease_dir(home)
+    if not lease_dir.is_dir():
+        return set()
+    now = time.time()
+    active: set[str] = set()
+    for p in lease_dir.glob("*.lease"):
+        try:
+            data = json.loads(p.read_text())
+            pid = int(data.get("pid", 0))
+            started = float(data.get("started_at", 0.0))
+            svc = str(data.get("service", "")).strip()
+        except (OSError, ValueError, TypeError):
+            p.unlink(missing_ok=True)
+            continue
+        if not svc or (now - started) > max_age_sec or not _pid_alive(pid):
+            p.unlink(missing_ok=True)
+            continue
+        active.add(svc)
+    return active
 
 
 class LLMRouter:
@@ -199,13 +244,28 @@ class LLMRouter:
             if st.state == "failed":
                 raise LLMError("unreachable", f"{spec.service} failed to start: {st.detail}",
                                backend=backend, service=spec.service)
-        res = client.chat(
-            model_name, system, prompt, temperature=float(merged["temperature"]),
-            max_tokens=int(merged["max_tokens"]), num_ctx=merged.get("num_ctx"), schema=schema,
-            timeout=merged.get("timeout"),
-        )
+        with self._service_lease(spec.service if spec is not None else ""):
+            res = client.chat(
+                model_name, system, prompt, temperature=float(merged["temperature"]),
+                max_tokens=int(merged["max_tokens"]), num_ctx=merged.get("num_ctx"), schema=schema,
+                timeout=merged.get("timeout"),
+            )
         self._log(role, backend, project_id, prompt, res, system=system, label=label, rating=rating)
         return res
+
+    @contextlib.contextmanager
+    def _service_lease(self, service: str) -> Iterator[None]:
+        if not service:
+            yield
+            return
+        lease_dir = _lease_dir(self.settings.home)
+        lease_dir.mkdir(parents=True, exist_ok=True)
+        path = lease_dir / f"{service}.{os.getpid()}.{threading.get_ident()}.lease"
+        path.write_text(json.dumps({"service": service, "pid": os.getpid(), "started_at": time.time()}))
+        try:
+            yield
+        finally:
+            path.unlink(missing_ok=True)
 
     def json(
         self, role: str, prompt: str, *, system: str = "", schema: dict[str, Any] | None = None,

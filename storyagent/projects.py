@@ -5,6 +5,7 @@ import json
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from storyagent.brief import resolve_brief
@@ -201,8 +202,22 @@ class ProjectStore:
             self.restore(pid)
         return len(ids)
 
+    def _safe_home_path(self, rel: str) -> Path | None:
+        """Resolve ``rel`` under ``settings.home``; return ``None`` if outside the data directory."""
+        if not rel or Path(rel).is_absolute():
+            return None
+        home = self.settings.home.resolve()
+        try:
+            target = (home / rel).resolve()
+        except OSError:
+            return None
+        if target == home or not target.is_relative_to(home):
+            return None
+        return target
+
     def purge(self, project_id: int) -> int:
         """Hard-delete a trashed project, its DB records, and its unshared media files. Returns deleted file count."""
+        to_delete: list[Path] = []
         with self.db.transaction() as conn:
             current = self.get(project_id)
             if current.status != "trashed":
@@ -211,16 +226,22 @@ class ProjectStore:
                                 (project_id,)).fetchone()
             if busy is not None:
                 raise ProjectStateError(f"project {project_id} has a run in progress; cancel it first")
-            # Keep any asset row referenced by the public library; unlink it from the project first.
+            # Keep any asset row referenced by the public library or publications; unlink it from the project first.
             conn.execute(
                 "UPDATE media_assets SET project_id=NULL, shot_id=NULL"
-                " WHERE project_id=? AND id IN (SELECT asset_id FROM library_items WHERE asset_id IS NOT NULL)",
+                " WHERE project_id=? AND (id IN (SELECT asset_id FROM library_items WHERE asset_id IS NOT NULL)"
+                " OR id IN (SELECT asset_id FROM publication_items WHERE asset_id IS NOT NULL))",
                 (project_id,))
-            paths = [
-                r["path"] for r in conn.execute(
-                    "SELECT path FROM media_assets WHERE project_id=? AND path IS NOT NULL AND path != ''",
-                    (project_id,)).fetchall()
-            ]
+            candidates: list[Path] = []
+            seen_cand: set[Path] = set()
+            for r in conn.execute(
+                "SELECT path FROM media_assets WHERE project_id=? AND path IS NOT NULL AND path != ''",
+                (project_id,),
+            ).fetchall():
+                safe = self._safe_home_path(r["path"])
+                if safe is not None and safe not in seen_cand:
+                    seen_cand.add(safe)
+                    candidates.append(safe)
             # Clean up tables whose FK to projects/media_jobs/media_assets does not cascade.
             conn.execute(
                 "DELETE FROM asset_relations WHERE parent_id IN (SELECT id FROM media_assets WHERE project_id=?)"
@@ -240,12 +261,23 @@ class ProjectStore:
             conn.execute("UPDATE publications SET project_id=NULL WHERE project_id=?", (project_id,))
             conn.execute("DELETE FROM workflow_snapshots WHERE project_id=?", (project_id,))
             conn.execute("DELETE FROM projects WHERE id=?", (project_id,))
+            if candidates:
+                still_used: set[Path] = set()
+                for r in conn.execute(
+                    "SELECT DISTINCT path FROM media_assets WHERE path IS NOT NULL AND path != ''"
+                ).fetchall():
+                    safe = self._safe_home_path(r["path"])
+                    if safe is not None:
+                        still_used.add(safe)
+                to_delete = [p for p in candidates if p not in still_used]
         removed = 0
-        for rel in paths:
-            target = self.settings.home / rel
-            if target.exists():
-                target.unlink(missing_ok=True)
-                removed += 1
+        for target in to_delete:
+            try:
+                if target.is_file() or target.is_symlink():
+                    target.unlink(missing_ok=True)
+                    removed += 1
+            except OSError:
+                continue
         return removed
 
     def purge_trash(self) -> tuple[int, int]:
@@ -254,8 +286,11 @@ class ProjectStore:
         files = 0
         purged = 0
         for pid in ids:
-            files += self.purge(pid)
-            purged += 1
+            try:
+                files += self.purge(pid)
+                purged += 1
+            except ProjectStateError:
+                continue
         return purged, files
 
     def _set_status(self, project_id: int, status: str, *, from_status: str | None) -> Project:

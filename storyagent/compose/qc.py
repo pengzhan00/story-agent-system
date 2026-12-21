@@ -22,6 +22,7 @@ _MEAN = re.compile(r"mean_volume:\s*(-?[\d.]+|-inf) dB")
 _LUFS = re.compile(r"I:\s+(-?[\d.]+|-inf) LUFS")
 _BLACK = re.compile(r"black_duration:\s*([\d.]+)")
 _FREEZE = re.compile(r"freeze_duration:\s*([\d.]+)")
+_FREEZE_START = re.compile(r"freeze_start:\s*([\d.]+)")
 LOUDNESS_TOLERANCE = 3.0     # LU around the delivery target
 ADVISORY = ("episode_length", "flicker", "banding")   # reported, never blocking (short drafts; uncalibrated artifacts)
 
@@ -103,6 +104,15 @@ def _sound_checks(settings: Settings, ffmpeg: Path, path: Path, checks: list[dic
     checks.append(_check("loudness", ok, lufs, f"{target:g}\u00b1{LOUDNESS_TOLERANCE:g}"))
 
 
+def _freeze_intervals(out: str, dur: float) -> list[float]:
+    """Return all freeze durations, closing any trailing freeze_start that runs to EOF."""
+    durations = [d for x in _FREEZE.findall(out) if (d := _num(x)) is not None]
+    starts = [s for x in _FREEZE_START.findall(out) if (s := _num(x)) is not None]
+    if len(starts) > len(durations) and dur > starts[-1]:
+        durations.append(dur - starts[-1])
+    return durations
+
+
 def _picture_checks(settings: Settings, ffmpeg: Path, path: Path, dur: float, checks: list[dict[str, Any]],
                     metrics: dict[str, Any]) -> None:
     qc = settings.delivery["qc"]
@@ -112,7 +122,7 @@ def _picture_checks(settings: Settings, ffmpeg: Path, path: Path, dur: float, ch
         checks += [_check("black_ratio", None), _check("frozen", None)]
         return
     ratio = sum(_num(x) or 0.0 for x in _BLACK.findall(out)) / dur if dur else 0.0
-    frozen = max((_num(x) or 0.0 for x in _FREEZE.findall(out)), default=0.0)
+    frozen = max(_freeze_intervals(out, dur), default=0.0)
     metrics.update(black_ratio=round(ratio, 3), longest_freeze_sec=round(frozen, 2))
     checks.append(_check("black_ratio", ratio <= float(qc["max_black_ratio"]), round(ratio, 3),
                          float(qc["max_black_ratio"])))
@@ -182,7 +192,7 @@ def check_clip_quality(settings: Settings, kind: str, path: Path, duration_sec: 
             if black_ratio > 0.5:
                 return f"black video ({black_ratio:.0%})"
             if duration_sec >= 1.5:
-                frozen_ratio = sum(_num(x) or 0.0 for x in _FREEZE.findall(out)) / duration_sec
+                frozen_ratio = sum(_freeze_intervals(out, duration_sec)) / duration_sec
                 if frozen_ratio > 0.85:
                     return f"frozen video ({frozen_ratio:.0%})"
     if kind == "audio.tts":

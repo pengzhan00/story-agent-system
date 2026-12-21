@@ -96,30 +96,39 @@ export function InpaintDialog({ asset, onClose }: { asset: Asset; onClose: () =>
           <button type="button" onClick={onClose}>{t("web.close")}</button>
         </div>
         <p className="muted small">{t("web.inpaint.hint")}</p>
-        <div className="inpaint-stage" style={{ position: "relative", maxWidth: "100%", overflow: "hidden", borderRadius: 8, background: "#000" }}>
-          <img src={`/api/assets/${asset.id}/file`} alt="" style={{ display: "block", width: "100%", maxHeight: "52vh", objectFit: "contain", userSelect: "none" }} />
-          <canvas
-            ref={canvasRef}
-            width={size.w}
-            height={size.h}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", cursor: "crosshair", touchAction: "none" }}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              setDrawing(true);
-              const pt = point(e);
-              setStrokes((prev) => [...prev, { pts: [pt], r: Math.max(8, (brush / 512) * Math.max(size.w, size.h)) }]);
-            }}
-            onPointerMove={(e) => {
-              if (!drawing) return;
-              const pt = point(e);
-              setStrokes((prev) => {
-                if (prev.length === 0) return prev;
-                const last = prev[prev.length - 1]!;
-                return [...prev.slice(0, -1), { ...last, pts: [...last.pts, pt] }];
-              });
-            }}
-            onPointerUp={() => setDrawing(false)}
-          />
+        <div
+          className="inpaint-stage"
+          style={{ display: "flex", justifyContent: "center", alignItems: "center", maxWidth: "100%", overflow: "hidden", borderRadius: 8, background: "#000" }}
+        >
+          <div style={{ position: "relative", display: "inline-block", lineHeight: 0, maxWidth: "100%" }}>
+            <img
+              src={`/api/assets/${asset.id}/file`}
+              alt=""
+              style={{ display: "block", maxWidth: "100%", maxHeight: "52vh", width: "auto", height: "auto", userSelect: "none" }}
+            />
+            <canvas
+              ref={canvasRef}
+              width={size.w}
+              height={size.h}
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", cursor: "crosshair", touchAction: "none" }}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setDrawing(true);
+                const pt = point(e);
+                setStrokes((prev) => [...prev, { pts: [pt], r: Math.max(8, (brush / 512) * Math.max(size.w, size.h)) }]);
+              }}
+              onPointerMove={(e) => {
+                if (!drawing) return;
+                const pt = point(e);
+                setStrokes((prev) => {
+                  if (prev.length === 0) return prev;
+                  const last = prev[prev.length - 1]!;
+                  return [...prev.slice(0, -1), { ...last, pts: [...last.pts, pt] }];
+                });
+              }}
+              onPointerUp={() => setDrawing(false)}
+            />
+          </div>
         </div>
         <div className="row small">
           <label className="row small">

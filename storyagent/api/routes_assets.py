@@ -226,18 +226,30 @@ class BatchRedoBody(BaseModel):
 def batch_redo_assets(body: BatchRedoBody, request: Request) -> dict[str, Any]:
     """Rewrite prompts with AI for multiple selected assets and queue redo jobs."""
     ctx = ctx_of(request)
-    router_ = LLMRouter(ctx.settings, ctx.db)
-    runner = AgentRunner(ctx.settings, router_)
-    job_ids: list[str] = []
-    updated = skipped = 0
+    # Phase 1: validate every asset, its viewable/rating authorization, spec, and project before any LLM call or write.
+    targets: list[tuple[Any, Any, Any]] = []
+    results: list[dict[str, Any]] = []
     seen_specs: set[str] = set()
+    skipped = 0
     for asset_id in body.asset_ids:
         a = ctx.ledger.get_asset(asset_id)
+        require_viewable(request, a.rating, a.project_id, what=a.id)
         if a.project_id is None or not a.spec_id or a.spec_id in seen_specs:
             skipped += 1
+            results.append({"asset_id": a.id, "status": "skipped"})
             continue
         seen_specs.add(a.spec_id)
         spec = ctx.specs.get(a.spec_id)
+        project = ctx.projects.get(a.project_id)
+        targets.append((a, spec, project))
+
+    # Phase 2: execute per-item AI rewrite + spec edit + regenerate outside any outer write transaction.
+    router_ = LLMRouter(ctx.settings, ctx.db)
+    runner = AgentRunner(ctx.settings, router_)
+    job_ids: list[str] = []
+    updated = 0
+    last_llm_err: LLMError | None = None
+    for a, spec, project in targets:
         purpose = (
             "image" if spec.kind.value.startswith("image")
             else "video" if spec.kind.value.startswith("video")
@@ -251,7 +263,9 @@ def batch_redo_assets(body: BatchRedoBody, request: Request) -> dict[str, Any]:
                 project_id=a.project_id,
             )
         except LLMError as exc:
-            raise ApiError(502, f"llm.{exc.code}", exc.message) from exc
+            last_llm_err = exc
+            results.append({"asset_id": a.id, "status": "error", "error": f"llm_{exc.code}", "detail": exc.message})
+            continue
         rewritten = str(res.data.get("text", "")).strip()
         if rewritten and rewritten != spec.prompt:
             ctx.specs.edit(
@@ -259,14 +273,17 @@ def batch_redo_assets(body: BatchRedoBody, request: Request) -> dict[str, Any]:
                 prompt=rewritten, author="user", note=f"batch rework: {body.instruction.strip()[:100]}",
             )
         updated += 1
-        project = ctx.projects.get(a.project_id)
         jobs = ctx.specs.regenerate(
             a.project_id, spec.subject_type, spec.subject_id, spec.slot,
             n_candidates=body.n_candidates, vary_seed=True, tier=body.tier,
             shot_id=a.shot_id, project_settings=project.settings,
         )
-        job_ids.extend(j.id for j in jobs)
-    return {"queued": len(job_ids), "updated": updated, "skipped": skipped, "job_ids": job_ids}
+        item_job_ids = [j.id for j in jobs]
+        job_ids.extend(item_job_ids)
+        results.append({"asset_id": a.id, "status": "queued", "job_ids": item_job_ids})
+    if targets and updated == 0 and last_llm_err is not None:
+        raise ApiError(502, f"llm_{last_llm_err.code}", last_llm_err.message) from last_llm_err
+    return {"queued": len(job_ids), "updated": updated, "skipped": skipped, "job_ids": job_ids, "results": results}
 
 
 class InpaintBody(BaseModel):
@@ -283,12 +300,12 @@ def inpaint_asset(asset_id: str, body: InpaintBody, request: Request) -> dict[st
     """Queue a mask-composited local inpaint job for an image asset using an image.edit model."""
     ctx = ctx_of(request)
     a = ctx.ledger.get_asset(asset_id)
+    require_viewable(request, a.rating, a.project_id, what=a.id)
     if not a.kind.startswith("image."):
         raise ApiError(422, "invalid", "only image assets support local inpainting")
-    try:
-        mask_rel = save_mask_data_url(ctx.settings.home, a.id, body.mask_data_url)
-    except ValueError as exc:
-        raise ApiError(422, "invalid", str(exc)) from exc
+    src_path = home_file(ctx.settings.home, a.path)
+    if src_path is None or not src_path.is_file():
+        raise ApiError(404, "asset_file_missing", a.path)
     edit_prompt = body.prompt.strip()
     if not edit_prompt:
         base_prompt = ""
@@ -315,9 +332,13 @@ def inpaint_asset(asset_id: str, body: InpaintBody, request: Request) -> dict[st
             )
             edit_prompt = str(res.data.get("text", "")).strip()
         except LLMError as exc:
-            raise ApiError(502, f"llm.{exc.code}", exc.message) from exc
+            raise ApiError(502, f"llm_{exc.code}", exc.message) from exc
     if "<Picture 1>" not in edit_prompt:
         edit_prompt = f"Edit <Picture 1>: {edit_prompt}"
+    try:
+        mask_rel = save_mask_data_url(ctx.settings.home, a.id, body.mask_data_url)
+    except ValueError as exc:
+        raise ApiError(422, "invalid", str(exc)) from exc
     cfg = ctx.settings
     proj_settings: dict[str, Any] | None = None
     if a.project_id is not None:
@@ -346,7 +367,7 @@ def inpaint_asset(asset_id: str, body: InpaintBody, request: Request) -> dict[st
                     "refs": [f"asset:{a.id}"],
                     "prompt": edit_prompt,
                     "mask_path": mask_rel,
-                    "source_path": a.path,
+                    "source_asset_id": a.id,
                     "feather_px": body.feather_px,
                 },
             ),

@@ -252,7 +252,9 @@ class Launcher:
         except PermissionError as exc:
             raise LaunchError("launch_foreign", str(pid)) from exc
 
-    def stop(self, name: str, *, force: bool = False, wait_sec: float = 15.0) -> ServiceState:
+    def stop(
+        self, name: str, *, force: bool = False, wait_sec: float = 15.0, managed_only: bool = False,
+    ) -> ServiceState:
         """End the operator's own process that listens on the service's port (needs ``stop = "port"``). SIGTERM, or
         SIGKILL with ``force``; raises ``launch_stop_timeout`` when it is still there after ``wait_sec``."""
         if name not in self.settings.services:
@@ -263,6 +265,12 @@ class Launcher:
         found = self.listeners(name)
         if not found:
             raise LaunchError("launch_not_running", name)
+        if managed_only:
+            rec = self._record(name)
+            managed_pid = rec.get("pid") if rec else None
+            if not isinstance(managed_pid, int) or all(pid != managed_pid for pid, _ in found):
+                raise LaunchError("launch_foreign", "unmanaged service process")
+            found = [(pid, cmd) for pid, cmd in found if pid == managed_pid]
         foreign = [pid for pid, _ in found if not self._owned(pid)]
         if foreign:
             raise LaunchError("launch_foreign", ", ".join(str(p) for p in foreign))

@@ -399,7 +399,7 @@ def test_worker_releases_idle_auto_start_service_before_heavy_job(
     stopped: list[str] = []
     monkeypatch.setattr(Launcher, "status", lambda self, name: ServiceState(
         name, "http://127.0.0.1:8398", "running" if name == "omlx" else "stopped", True, False, True))
-    monkeypatch.setattr(Launcher, "stop", lambda self, name, force=False, wait_sec=15.0: (
+    monkeypatch.setattr(Launcher, "stop", lambda self, name, force=False, wait_sec=15.0, **_: (
         stopped.append(name), ServiceState(name, "http://127.0.0.1:8398", "stopped", True, False, True))[1])
     rec, _ = ledger.enqueue(MediaJob(MediaKind.IMAGE_GENERATE, {"prompt": "hello"}, model_ref="heavy-fake", seed=1))
     worker = Worker(settings, db, reg, ledger=ledger)

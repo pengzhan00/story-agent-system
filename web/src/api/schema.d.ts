@@ -98,6 +98,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/batch-redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Batch Redo Assets
+         * @description Rewrite prompts with AI for multiple selected assets and queue redo jobs.
+         */
+        post: operations["batch_redo_assets_api_assets_batch_redo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/purge-project": {
         parameters: {
             query?: never;
@@ -207,6 +227,26 @@ export interface paths {
         get: operations["asset_file_api_assets__asset_id__file_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{asset_id}/inpaint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inpaint Asset
+         * @description Queue a mask-composited local inpaint job for an image asset using an image.edit model.
+         */
+        post: operations["inpaint_asset_api_assets__asset_id__inpaint_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1384,6 +1424,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/purge-trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Purge Trash Projects
+         * @description Hard-delete every project in the recycle bin and its unshared media files.
+         */
+        post: operations["purge_trash_projects_api_projects_purge_trash_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/restore-trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Trash Projects
+         * @description Restore every project in the recycle bin.
+         */
+        post: operations["restore_trash_projects_api_projects_restore_trash_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}": {
         parameters: {
             query?: never;
@@ -2093,6 +2173,26 @@ export interface paths {
         head?: never;
         /** Update Prop */
         patch: operations["update_prop_api_projects__project_id__props__item_id__patch"];
+        trace?: never;
+    };
+    "/api/projects/{project_id}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Purge Project
+         * @description Hard-delete a trashed project and its unshared media files.
+         */
+        post: operations["purge_project_api_projects__project_id__purge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/projects/{project_id}/restore": {
@@ -4013,6 +4113,20 @@ export interface components {
             /** Unresolved */
             unresolved: components["schemas"]["VoiceAssignedOut"][];
         };
+        /** BatchRedoBody */
+        BatchRedoBody: {
+            /** Asset Ids */
+            asset_ids: string[];
+            /** Instruction */
+            instruction: string;
+            /**
+             * N Candidates
+             * @default 1
+             */
+            n_candidates: number;
+            /** @default final */
+            tier: components["schemas"]["QualityTier"];
+        };
         /**
          * BriefAnswers
          * @description The plan made up front. Anything left out takes the default of the kind of work.
@@ -4649,6 +4763,30 @@ export interface components {
              * @enum {integer}
              */
             exit_code: 0 | 1;
+        };
+        /** InpaintBody */
+        InpaintBody: {
+            /**
+             * Feather Px
+             * @default 12
+             */
+            feather_px: number;
+            /** Instruction */
+            instruction: string;
+            /** Mask Data Url */
+            mask_data_url: string;
+            /**
+             * N Candidates
+             * @default 1
+             */
+            n_candidates: number;
+            /**
+             * Prompt
+             * @default
+             */
+            prompt: string;
+            /** @default final */
+            tier: components["schemas"]["QualityTier"];
         };
         /** JobCreate */
         JobCreate: {
@@ -8581,6 +8719,41 @@ export interface operations {
             };
         };
     };
+    batch_redo_assets_api_assets_batch_redo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchRedoBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     purge_project_assets_api_assets_purge_project_post: {
         parameters: {
             query: {
@@ -8749,6 +8922,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inpaint_asset_api_assets__asset_id__inpaint_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InpaintBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
             };
             /** @description Validation Error */
             422: {
@@ -10944,6 +11154,50 @@ export interface operations {
             };
         };
     };
+    purge_trash_projects_api_projects_purge_trash_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+    };
+    restore_trash_projects_api_projects_restore_trash_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+    };
     get_project_api_projects__project_id__get: {
         parameters: {
             query?: never;
@@ -12911,6 +13165,39 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    purge_project_api_projects__project_id__purge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
                     };
                 };
             };

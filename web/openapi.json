@@ -1032,6 +1032,40 @@
         "title": "AutoVoicesOut",
         "type": "object"
       },
+      "BatchRedoBody": {
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Asset Ids",
+            "type": "array"
+          },
+          "instruction": {
+            "minLength": 1,
+            "title": "Instruction",
+            "type": "string"
+          },
+          "n_candidates": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "N Candidates",
+            "type": "integer"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/QualityTier",
+            "default": "final"
+          }
+        },
+        "required": [
+          "asset_ids",
+          "instruction"
+        ],
+        "title": "BatchRedoBody",
+        "type": "object"
+      },
       "BriefAnswers": {
         "description": "The plan made up front. Anything left out takes the default of the kind of work.",
         "properties": {
@@ -2516,6 +2550,49 @@
           "entries"
         ],
         "title": "HealthOut",
+        "type": "object"
+      },
+      "InpaintBody": {
+        "properties": {
+          "feather_px": {
+            "default": 12,
+            "maximum": 64.0,
+            "minimum": 0.0,
+            "title": "Feather Px",
+            "type": "integer"
+          },
+          "instruction": {
+            "minLength": 1,
+            "title": "Instruction",
+            "type": "string"
+          },
+          "mask_data_url": {
+            "minLength": 20,
+            "title": "Mask Data Url",
+            "type": "string"
+          },
+          "n_candidates": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "N Candidates",
+            "type": "integer"
+          },
+          "prompt": {
+            "default": "",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/QualityTier",
+            "default": "final"
+          }
+        },
+        "required": [
+          "mask_data_url",
+          "instruction"
+        ],
+        "title": "InpaintBody",
         "type": "object"
       },
       "JobCreate": {
@@ -12131,6 +12208,50 @@
         ]
       }
     },
+    "/api/assets/batch-redo": {
+      "post": {
+        "description": "Rewrite prompts with AI for multiple selected assets and queue redo jobs.",
+        "operationId": "batch_redo_assets_api_assets_batch_redo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchRedoBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Batch Redo Assets Api Assets Batch Redo Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Batch Redo Assets",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
     "/api/assets/purge-project": {
       "post": {
         "description": "Hard-delete a project's assets. Trashed ones by default; ``include_current`` also takes the current assets\n(they are soft-deleted first, then hard-deleted). Published library assets are left alone.",
@@ -12374,6 +12495,61 @@
           }
         },
         "summary": "Asset File",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/assets/{asset_id}/inpaint": {
+      "post": {
+        "description": "Queue a mask-composited local inpaint job for an image asset using an image.edit model.",
+        "operationId": "inpaint_asset_api_assets__asset_id__inpaint_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InpaintBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Inpaint Asset Api Assets  Asset Id  Inpaint Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inpaint Asset",
         "tags": [
           "assets"
         ]
@@ -15691,6 +15867,58 @@
         ]
       }
     },
+    "/api/projects/purge-trash": {
+      "post": {
+        "description": "Hard-delete every project in the recycle bin and its unshared media files.",
+        "operationId": "purge_trash_projects_api_projects_purge_trash_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Purge Trash Projects Api Projects Purge Trash Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Purge Trash Projects",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/projects/restore-trash": {
+      "post": {
+        "description": "Restore every project in the recycle bin.",
+        "operationId": "restore_trash_projects_api_projects_restore_trash_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Restore Trash Projects Api Projects Restore Trash Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Restore Trash Projects",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/projects/{project_id}": {
       "delete": {
         "description": "Move to the recycle bin (soft delete). Files and history are kept; ``restore`` brings it back.",
@@ -18880,6 +19108,53 @@
         "summary": "Update Prop",
         "tags": [
           "story"
+        ]
+      }
+    },
+    "/api/projects/{project_id}/purge": {
+      "post": {
+        "description": "Hard-delete a trashed project and its unshared media files.",
+        "operationId": "purge_project_api_projects__project_id__purge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Purge Project Api Projects  Project Id  Purge Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Purge Project",
+        "tags": [
+          "projects"
         ]
       }
     },
