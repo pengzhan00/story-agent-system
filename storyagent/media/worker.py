@@ -121,8 +121,11 @@ class Worker:
         self._wf_futures = {r: f for r, f in self._wf_futures.items() if not f.done()}
         if not self._paused.is_set():
             from storyagent.control.graph import GraphStore
+            from storyagent.projects import ProjectStore
 
             GraphStore(self.settings, self.db, led).tick()
+            if self.db.conn.execute("SELECT 1 FROM pending_file_deletes LIMIT 1").fetchone() is not None:
+                ProjectStore(self.db, self.settings).flush_pending_deletes()
         started = 0
         while len(self._futures) < self._max_threads:
             allowed = self._restart_dependencies() if self._paused.is_set() else None

@@ -74,9 +74,15 @@ def build_context(settings: Settings, *, db: Database | None = None) -> ApiConte
         db = Database(settings.db_path)
         migrate(db)
     ledger = Ledger(db, settings)
+    projects = ProjectStore(db, settings)
+    if db.conn.execute("SELECT 1 FROM pending_file_deletes LIMIT 1").fetchone() is not None:
+        try:
+            projects.flush_pending_deletes()
+        except OSError:
+            pass
     specs, story = SpecStore(db, settings, ledger), StoryStore(db)
     return ApiContext(
-        settings, db, ledger, specs, ProjectStore(db, settings),
+        settings, db, ledger, specs, projects,
         Library(db, settings, ledger), story, WorkflowState(db), AuthStore(db, settings),
         ReviewStore(db, ledger, specs, story),
     )

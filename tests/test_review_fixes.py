@@ -272,3 +272,18 @@ def test_purge_rollback_preserves_files_and_outbox_rechecks_refs(fsettings: Sett
         )
     assert store.flush_pending_deletes() == 0
     assert abs_path.is_file()
+
+    # Worker.tick() and build_context() automatically drain unreferenced outbox items
+    orphan_rel = "projects/rollback/orphan.png"
+    orphan_abs = fsettings.home / orphan_rel
+    orphan_abs.write_bytes(b"orphan")
+    with db.transaction() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO pending_file_deletes(path, created_at) VALUES (?, '2026-01-01T00:00:00Z')",
+            (orphan_rel,),
+        )
+    from storyagent.api.app import build_context
+
+    build_context(fsettings, db=db)
+    assert not orphan_abs.exists()
+    assert db.conn.execute("SELECT COUNT(*) FROM pending_file_deletes").fetchone()[0] == 0

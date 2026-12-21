@@ -322,6 +322,7 @@ class ProjectStore:
                 purged += 1
             except ProjectStateError:
                 continue
+        files += self.flush_pending_deletes()
         return purged, files
 
     def _set_status(self, project_id: int, status: str, *, from_status: str | None) -> Project:
