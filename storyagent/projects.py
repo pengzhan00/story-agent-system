@@ -270,14 +270,44 @@ class ProjectStore:
                     if safe is not None:
                         still_used.add(safe)
                 to_delete = [p for p in candidates if p not in still_used]
-            # Unlink while holding the SQLite write transaction so no concurrent commit can add a new reference.
-            removed = 0
+            home = self.settings.home.resolve()
             for target in to_delete:
+                rel = str(target.relative_to(home))
+                conn.execute(
+                    "INSERT OR IGNORE INTO pending_file_deletes(path, created_at)"
+                    " VALUES (?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+                    (rel,),
+                )
+        return self.flush_pending_deletes()
+
+    def flush_pending_deletes(self) -> int:
+        """Delete queued unreferenced files while re-checking live references under a write lock."""
+        rows = self.db.conn.execute("SELECT path FROM pending_file_deletes ORDER BY created_at").fetchall()
+        removed = 0
+        for row in rows:
+            rel = str(row["path"])
+            with self.db.transaction() as conn:
+                safe = self._safe_home_path(rel)
+                if safe is None:
+                    conn.execute("DELETE FROM pending_file_deletes WHERE path=?", (rel,))
+                    continue
+                still_used = False
+                for ref in conn.execute(
+                    "SELECT DISTINCT path FROM media_assets WHERE path IS NOT NULL AND path != ''"
+                ).fetchall():
+                    if self._safe_home_path(ref["path"]) == safe:
+                        still_used = True
+                        break
+                if still_used:
+                    conn.execute("DELETE FROM pending_file_deletes WHERE path=?", (rel,))
+                    continue
                 try:
-                    if target.is_file() or target.is_symlink():
-                        target.unlink(missing_ok=True)
+                    if safe.is_file() or safe.is_symlink():
+                        safe.unlink(missing_ok=True)
                         removed += 1
+                    conn.execute("DELETE FROM pending_file_deletes WHERE path=?", (rel,))
                 except OSError:
+                    # Keep in pending_file_deletes so a later retry can clean it up.
                     continue
         return removed
 

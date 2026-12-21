@@ -234,3 +234,41 @@ def test_check_clip_quality_catches_unclosed_freeze_to_end(
     )
     reason = check_clip_quality(fsettings, "video.generate", clip, 4.0)
     assert reason is not None and "frozen video" in reason
+
+
+def test_purge_rollback_preserves_files_and_outbox_rechecks_refs(fsettings: Settings) -> None:
+    db = _db(fsettings)
+    store = ProjectStore(db, fsettings)
+    ledger = Ledger(db, fsettings)
+    p = store.create("RollbackProj", description="story")
+    rel = "projects/rollback/img.png"
+    abs_path = fsettings.home / rel
+    abs_path.parent.mkdir(parents=True, exist_ok=True)
+    abs_path.write_bytes(b"keep-on-rollback")
+
+    j, _ = ledger.enqueue(MediaJob(kind=MediaKind.IMAGE_GENERATE, model_ref="fake-image", project_id=p.id, inputs={}))
+    _complete(ledger, j.id, NewAsset(kind="image.generate", slot="hero", path=rel, sha256="rb1", bytes=16))
+    store.trash(p.id)
+
+    # Simulate a DB failure right before commit via a temporary SQLite trigger on pending_file_deletes
+    db.conn.execute(
+        "CREATE TRIGGER fail_pending_insert BEFORE INSERT ON pending_file_deletes"
+        " BEGIN SELECT RAISE(ABORT, 'simulated commit failure'); END;"
+    )
+    with pytest.raises(Exception, match="simulated commit failure"):
+        store.purge(p.id)
+    assert abs_path.is_file(), "file must not be deleted when DB transaction rolls back"
+    assert store.get(p.id).status == "trashed"
+    db.conn.execute("DROP TRIGGER fail_pending_insert")
+
+    # Outbox retry: if a pending delete is queued while a live asset still references it, flush skips unlink
+    p2 = store.create("RefProj", description="story")
+    j2, _ = ledger.enqueue(MediaJob(kind=MediaKind.IMAGE_GENERATE, model_ref="fake-image", project_id=p2.id, inputs={}))
+    _complete(ledger, j2.id, NewAsset(kind="image.generate", slot="hero", path=rel, sha256="rb2", bytes=16))
+    with db.transaction() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO pending_file_deletes(path, created_at) VALUES (?, '2026-01-01T00:00:00Z')",
+            (rel,),
+        )
+    assert store.flush_pending_deletes() == 0
+    assert abs_path.is_file()

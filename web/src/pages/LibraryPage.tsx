@@ -548,13 +548,16 @@ export function LibraryPage() {
                     <div>
                       <button
                         type="button"
-                        disabled={!reworkNote.trim() || batch.batchRedo.isPending}
-                        onClick={() => batch.batchRedo.mutate({
-                          asset_ids: failed.map((r) => r.asset_id),
-                          instruction: reworkNote.trim(),
-                          n_candidates: reworkCount,
-                          tier: reworkTier,
-                        })}
+                        disabled={batch.batchRedo.isPending}
+                        onClick={() => {
+                          const prev = batch.batchRedo.variables;
+                          batch.batchRedo.mutate({
+                            asset_ids: failed.map((r) => r.asset_id),
+                            instruction: prev?.instruction ?? reworkNote.trim(),
+                            n_candidates: prev?.n_candidates ?? reworkCount,
+                            tier: prev?.tier ?? reworkTier,
+                          });
+                        }}
                       >
                         {t("web.library.batch_redo_retry_failed", { n: failed.length })}
                       </button>
