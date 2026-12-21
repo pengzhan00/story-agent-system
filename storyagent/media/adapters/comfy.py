@@ -245,6 +245,7 @@ class ComfyAdapter(AdapterBase):
                     key.startswith(prefix + "_")
                     and key[len(prefix) + 1 :].isdigit()
                     and int(key[len(prefix) + 1 :]) > len(files)
+                    and not (prefix == "ref_image" and len(files) >= 1)
                 ):
                     issues.append(ValidationIssue(ErrorCode.INVALID_INPUT, f"Missing workflow input {key}"))
         for dim in ("width", "height"):
@@ -402,6 +403,10 @@ class ComfyAdapter(AdapterBase):
             values["text"] = str(job.inputs["text"])
         for i, name in enumerate(uploaded or []):
             values["ref_image" if i == 0 else f"ref_image_{i + 1}"] = name
+        if uploaded:
+            for key in bindings:
+                if key.startswith("ref_image_") and key[len("ref_image_") :].isdigit() and key not in values:
+                    values[key] = uploaded[-1]
         for prefix, names in (("ref_audio", uploaded_audio), ("ref_video", uploaded_video)):
             for i, name in enumerate(names or []):
                 values[prefix if i == 0 else f"{prefix}_{i + 1}"] = name

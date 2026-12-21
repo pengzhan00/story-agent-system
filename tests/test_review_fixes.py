@@ -287,3 +287,37 @@ def test_purge_rollback_preserves_files_and_outbox_rechecks_refs(fsettings: Sett
     build_context(fsettings, db=db)
     assert not orphan_abs.exists()
     assert db.conn.execute("SELECT COUNT(*) FROM pending_file_deletes").fetchone()[0] == 0
+
+
+def test_comfy_two_ref_workflow_accepts_single_ref_image(fsettings: Settings, tmp_path: Path) -> None:
+    from dataclasses import replace as dc_replace
+
+    from storyagent.media.adapters._http import ServiceClient
+    from storyagent.media.adapters.comfy import ComfyAdapter
+    from storyagent.media.contracts import JobContext
+
+    wf_dir = tmp_path / "wf"
+    wf_dir.mkdir(parents=True)
+    wf_path = wf_dir / "krea2-edit.json"
+    wf_path.write_text(
+        '{"bindings":{"prompt":["4","text"],"ref_image":["20","image"],"ref_image_2":["21","image"]},'
+        '"graph":{"4":{"class_type":"CLIPTextEncode","inputs":{"text":""}},'
+        '"20":{"class_type":"LoadImage","inputs":{"image":"a.png"}},'
+        '"21":{"class_type":"LoadImage","inputs":{"image":"b.png"}}}}'
+    )
+    ref = fsettings.home / "ref1.png"
+    ref.write_bytes(b"png")
+    ledger = Ledger(_db(fsettings), fsettings)
+    base_job, _ = ledger.enqueue(
+        MediaJob(
+            kind=MediaKind.IMAGE_GENERATE, model_ref="fake-image",
+            inputs={"prompt": "edit", "refs": ["ref1.png"]},
+        ),
+    )
+    job = dc_replace(base_job, kind=MediaKind.IMAGE_EDIT, model_ref="krea2-edit", provider="comfy", params={})
+    adapter = ComfyAdapter(ServiceClient(fsettings.service("comfy")), {"krea2-edit": "krea2-edit"}, user_dir=wf_dir)
+    ctx = JobContext(job=job, settings=fsettings, work_dir=tmp_path / "work", log=lambda *a, **kw: None)
+    assert adapter.validate(job, ctx) == []
+    graph = adapter._graph(job, adapter.template(job), uploaded=["uploaded_0.png"])
+    assert graph["20"]["inputs"]["image"] == "uploaded_0.png"
+    assert graph["21"]["inputs"]["image"] == "uploaded_0.png"
