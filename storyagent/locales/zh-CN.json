@@ -2028,6 +2028,8 @@
   "web.library.batch_redo_hint": "输入要修复的问题（如“人物右手多指，改成正常双手”或“房间太暗，改成白天明亮自然光”），AI 会为选中的 {n} 个素材逐一改写提示词并加入重做队列。",
   "web.library.batch_redo_submit": "AI 改词并重做",
   "web.library.batch_redo_done": "已为 {updated} 个素材改写提示词并排队重做（共 {queued} 个任务，跳过 {skipped} 个）。",
+  "web.library.batch_redo_failed": "以下 {n} 项返修失败：",
+  "web.library.batch_redo_retry_failed": "仅重试失败项（{n}）",
   "web.inpaint.title": "画笔局部重绘",
   "web.inpaint.hint": "用红色画笔涂抹画面里有问题的局部区域（例如多余手指、脸部瑕疵），涂抹区以外会严格保持原图不变。",
   "web.inpaint.brush": "画笔大小",

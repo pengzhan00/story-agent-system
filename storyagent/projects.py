@@ -270,14 +270,15 @@ class ProjectStore:
                     if safe is not None:
                         still_used.add(safe)
                 to_delete = [p for p in candidates if p not in still_used]
-        removed = 0
-        for target in to_delete:
-            try:
-                if target.is_file() or target.is_symlink():
-                    target.unlink(missing_ok=True)
-                    removed += 1
-            except OSError:
-                continue
+            # Unlink while holding the SQLite write transaction so no concurrent commit can add a new reference.
+            removed = 0
+            for target in to_delete:
+                try:
+                    if target.is_file() or target.is_symlink():
+                        target.unlink(missing_ok=True)
+                        removed += 1
+                except OSError:
+                    continue
         return removed
 
     def purge_trash(self) -> tuple[int, int]:

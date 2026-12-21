@@ -524,15 +524,46 @@ export function LibraryPage() {
               {t("web.library.batch_redo_submit")}
             </button>
           </div>
-          {batch.batchRedo.data ? (
-            <p className="notice notice-ok small">
-              {t("web.library.batch_redo_done", {
-                updated: batch.batchRedo.data.updated,
-                queued: batch.batchRedo.data.queued,
-                skipped: batch.batchRedo.data.skipped,
-              })}
-            </p>
-          ) : null}
+          {batch.batchRedo.data ? (() => {
+            const failed = (batch.batchRedo.data.results ?? []).filter((r) => r.status === "error");
+            return (
+              <div className={`notice small ${failed.length > 0 ? "notice-warn" : "notice-ok"} stack`}>
+                <p>
+                  {t("web.library.batch_redo_done", {
+                    updated: batch.batchRedo.data.updated,
+                    queued: batch.batchRedo.data.queued,
+                    skipped: batch.batchRedo.data.skipped,
+                  })}
+                </p>
+                {failed.length > 0 ? (
+                  <>
+                    <p className="strong">{t("web.library.batch_redo_failed", { n: failed.length })}</p>
+                    <ul className="small">
+                      {failed.map((r) => (
+                        <li key={r.asset_id}>
+                          <code>{r.asset_id}</code>: {r.detail || (r.error ? t(`api.error.${r.error}`) : "error")}
+                        </li>
+                      ))}
+                    </ul>
+                    <div>
+                      <button
+                        type="button"
+                        disabled={!reworkNote.trim() || batch.batchRedo.isPending}
+                        onClick={() => batch.batchRedo.mutate({
+                          asset_ids: failed.map((r) => r.asset_id),
+                          instruction: reworkNote.trim(),
+                          n_candidates: reworkCount,
+                          tier: reworkTier,
+                        })}
+                      >
+                        {t("web.library.batch_redo_retry_failed", { n: failed.length })}
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            );
+          })() : null}
         </section>
       ) : null}
       {tab === SCRIPTS ? (

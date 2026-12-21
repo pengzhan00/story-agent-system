@@ -2028,6 +2028,8 @@
   "web.library.batch_redo_hint": "Describe what to fix; AI will rewrite prompts for all {n} selected assets and queue new takes.",
   "web.library.batch_redo_submit": "AI rewrite & redo",
   "web.library.batch_redo_done": "Rewrote {updated} specs and queued {queued} redo jobs ({skipped} skipped).",
+  "web.library.batch_redo_failed": "Failed items ({n}):",
+  "web.library.batch_redo_retry_failed": "Retry failed ({n})",
   "web.inpaint.title": "Brush local inpaint",
   "web.inpaint.hint": "Paint over the problematic area with the brush; pixels outside the mask stay strictly unchanged.",
   "web.inpaint.brush": "Brush size",
