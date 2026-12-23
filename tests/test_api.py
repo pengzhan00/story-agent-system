@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from storyagent.api.app import create_app
 from storyagent.config import Settings
 from storyagent.db import Database
+from storyagent.db.migrator import discover
 from storyagent.media.adapters.fake import FakeAdapter
 from storyagent.media.contracts import HealthState
 from storyagent.media.healthcheck import Entry, Report
@@ -63,7 +64,7 @@ def job_body(project_id: int, **over: Any) -> dict[str, Any]:
 
 # ---- basics ---------------------------------------------------------------------------------------
 def test_ready_and_meta(client: TestClient) -> None:
-    assert client.get("/api/ready").json() == {"ok": True, "schema_version": 27}
+    assert client.get("/api/ready").json() == {"ok": True, "schema_version": discover()[-1].version}
     m = client.get("/api/meta").json()
     assert {"value": "video.generate", "label": "Video"} in [
         {"value": k["value"], "label": k["label"]} for k in m["kinds"]
