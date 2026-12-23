@@ -23,10 +23,12 @@ health_path = "/"
 url = "http://127.0.0.1:11434"
 health_path = "/api/tags"
 
-# Phosphene panel (Pinokio app) hosting LTX-2.5. The launch screen opens the Pinokio app ([launch.phosphene]).
+# Standalone Phosphene macOS app hosting LTX-2.5. Override the endpoint to match the app settings.
 [services.phosphene]
-url = "http://127.0.0.1:8198"
+url = "http://127.0.0.1:8930"
 health_path = "/status"
+# The standalone app chooses a free port. Follow its live mac-app announcements; empty string pins url instead.
+discovery_dir = "~/.phosphene/servers"
 
 # llama.cpp llama-server (OpenAI-compatible). Off by default: probed only when enabled.
 [services.llamacpp]
@@ -71,8 +73,20 @@ hint_key = "launch.hint.acestep"
 ACESTEP_LM_BACKEND = "mlx"
 TOKENIZERS_PARALLELISM = "false"
 
+# Standalone ComfyUI checkout; override cwd for another installation. Starting the server does not queue inference.
+[launch.comfy]
+argv = [".venv/bin/python", "main.py", "--listen", "127.0.0.1", "--port", "8188",
+        "--output-directory", "~/ComfyUI-Shared/output", "--input-directory", "~/ComfyUI-Shared/input"]
+cwd = "~/myworkspace/ComfyUI"
+bulk = true
+timeout_sec = 180
+stop = "port"
+[launch.comfy.env]
+PYTORCH_ENABLE_MPS_FALLBACK = "1"
+TOKENIZERS_PARALLELISM = "false"
+
 [launch.phosphene]
-argv = ["open", "-a", "Pinokio"]
+argv = ["open", "-a", "Phosphene"]
 bulk = true
 launcher = true
 timeout_sec = 240

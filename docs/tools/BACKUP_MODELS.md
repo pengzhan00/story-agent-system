@@ -1,5 +1,7 @@
 # 备用模型管线清单
 
+> 历史清单（旧默认与路径可能失效）；当前核对见 [2026-12-23 资源接线记录](LOCAL_RESOURCES_2026-12-23.md)。
+
 > 本机模型清单；可用性应同时核实权重、运行时和真实任务。最新接入状态见 [可选能力收敛](../examples/optional-capabilities/README.md)。切一个模型 = 改 `$STORY_AGENT_HOME/config/models.toml` 里 `[defaults]` 的一个 ref(热读,不用重启)。
 > 权重实际在 `/Users/pengzhan/models/drawthings/models/`(共约 120G),不是文档旧路径 `~/myworkspace/DrawThings_models`。
 
@@ -55,9 +57,9 @@
 | 引擎 | 权重目录 |
 |---|---|
 | Draw Things | `/Users/pengzhan/models/drawthings/models/`(120G) |
-| Phosphene(视频/音乐) | `~/pinokio/api/phosphene/mlx_models/` |
+| Phosphene(视频/音乐) | `~/Library/Application Support/Phosphene/models/` |
 | Demucs | `~/models/demucs/`(已从 HF 缓存迁出) |
-| YuE2 | `~/pinokio/api/phosphene/mlx_models/yue2`(约 10.5–11G) |
+| YuE2 | `~/Library/Application Support/Phosphene/models/yue2`(约 10.5–11G) |
 
 ## 切换示例
 

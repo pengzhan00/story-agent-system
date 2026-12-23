@@ -104,7 +104,7 @@ class Launcher:
     def status(self, name: str) -> ServiceState:
         svc = self.settings.service(name)
         spec = self.settings.launch.get(name)
-        base: dict[str, Any] = {"name": name, "url": svc.url, "startable": spec is not None,
+        base: dict[str, Any] = {"name": name, "url": svc.endpoint, "startable": spec is not None,
                 "bulk": bool(spec and spec["bulk"]), "hint_key": spec["hint_key"] if spec else "",
                 "stoppable": bool(spec and spec["stop"] == "port"),
                 "log": str(self._log_path(name)) if spec else ""}
@@ -204,7 +204,7 @@ class Launcher:
     # -- stop ----------------------------------------------------------------------------------
     def listeners(self, name: str) -> list[tuple[int, str]]:
         """``(pid, command)`` of the processes listening on the port of service ``name`` (lsof, no shell)."""
-        port = urlparse(self.settings.service(name).url).port
+        port = urlparse(self.settings.service(name).endpoint).port
         if port is None or shutil.which("lsof") is None:
             return []
         try:

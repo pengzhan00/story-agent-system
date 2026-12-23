@@ -135,14 +135,12 @@ class FakeMachine:
             (base / "checkpoints" / d).mkdir(parents=True)
 
     def install_video(self) -> None:
-        (self.apps / "Pinokio.app").mkdir(parents=True)
-        base = self.home / "pinokio/api/phosphene"
-        self.touch(base / "mlx_ltx_panel.py")
-        (base / "mlx_models/ltx-2.5-mlx-q4").mkdir(parents=True)
+        (self.apps / "Phosphene.app").mkdir(parents=True)
+        (self.home / "Library/Application Support/Phosphene/models/ltx-2.5-mlx-q4").mkdir(parents=True)
 
     def install_comfy(self, files: dict[str, list[str]] | None = None) -> None:
         """ComfyUI app + a running server that lists ``{node class: [file names]}``."""
-        (self.apps / "Comfy Desktop.app").mkdir(parents=True, exist_ok=True)
+        self.touch(self.home / "myworkspace/ComfyUI/main.py")
         listing = files or {}
         inputs = {"CheckpointLoaderSimple": "ckpt_name", "CLIPLoader": "clip_name", "VAELoader": "vae_name"}
 

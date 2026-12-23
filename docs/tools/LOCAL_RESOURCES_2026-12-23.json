@@ -1,0 +1,469 @@
+{
+  "scanned_on": "2026-12-23",
+  "scope": "metadata, read-only HTTP GET and native app settings inspection; five unintended test submissions were terminated (see companion markdown); no new output-quality acceptance",
+  "services": {
+    "acestep": {
+      "url": "http://127.0.0.1:8001",
+      "endpoint": "http://127.0.0.1:8001",
+      "enabled": true,
+      "http_status": 200
+    },
+    "comfy": {
+      "url": "http://127.0.0.1:8188",
+      "endpoint": "http://127.0.0.1:8188",
+      "enabled": true,
+      "http_status": 200
+    },
+    "drawthings": {
+      "url": "http://127.0.0.1:7860",
+      "endpoint": "http://127.0.0.1:7860",
+      "enabled": true,
+      "status": "not_responding"
+    },
+    "ollama": {
+      "url": "http://127.0.0.1:11434",
+      "endpoint": "http://127.0.0.1:11434",
+      "enabled": true,
+      "http_status": 200
+    },
+    "phosphene": {
+      "url": "http://127.0.0.1:8931",
+      "endpoint": "http://127.0.0.1:8931",
+      "enabled": true,
+      "http_status": 200
+    },
+    "llamacpp": {
+      "url": "http://127.0.0.1:8080",
+      "endpoint": "http://127.0.0.1:8080",
+      "enabled": false
+    },
+    "omlx": {
+      "url": "http://127.0.0.1:8398",
+      "endpoint": "http://127.0.0.1:8398",
+      "enabled": true,
+      "http_status": 200
+    }
+  },
+  "tools": {
+    "tool.h3": {
+      "state": "ok",
+      "missing": []
+    },
+    "tool.h3image": {
+      "state": "ok",
+      "missing": []
+    },
+    "tool.cosyvoice": {
+      "state": "ok",
+      "missing": []
+    },
+    "tool.mflux": {
+      "state": "ok",
+      "missing": []
+    },
+    "tool.seedvc": {
+      "state": "ok",
+      "missing": []
+    },
+    "tool.demucs": {
+      "state": "ok",
+      "missing": []
+    },
+    "tool.whisper": {
+      "state": "ok",
+      "missing": []
+    },
+    "tool.lora_train": {
+      "state": "ok",
+      "missing": []
+    },
+    "tool.ffmpeg": {
+      "state": "ok",
+      "missing": []
+    }
+  },
+  "models": {
+    "flux2-klein-base-4b": {
+      "kind": "image.generate",
+      "provider": "mflux",
+      "default": false,
+      "family": "flux2-klein",
+      "paths": {
+        "weights": {
+          "path": "~/models/flux2-klein-base-4B",
+          "exists": false
+        }
+      }
+    },
+    "flux2-klein-base-4b-edit": {
+      "kind": "image.edit",
+      "provider": "mflux",
+      "default": false,
+      "family": "flux2-klein",
+      "paths": {
+        "weights": {
+          "path": "~/models/flux2-klein-base-4B",
+          "exists": false
+        }
+      }
+    },
+    "h3-image": {
+      "kind": "image.generate",
+      "provider": "h3image",
+      "default": true,
+      "family": "minimax-h3-image"
+    },
+    "h3-image-edit": {
+      "kind": "image.edit",
+      "provider": "h3image",
+      "default": true,
+      "family": "minimax-h3-image"
+    },
+    "flux2-klein-4b-edit-comfy": {
+      "kind": "image.edit",
+      "provider": "comfy",
+      "default": false,
+      "family": "flux2-klein"
+    },
+    "ltx-2.5-av": {
+      "kind": "video.av",
+      "provider": "phosphene",
+      "default": true,
+      "family": "ltx-2.5"
+    },
+    "ltx-2.5-video": {
+      "kind": "video.generate",
+      "provider": "phosphene",
+      "default": true,
+      "family": "ltx-2.5"
+    },
+    "ltx-2.5-lipsync": {
+      "kind": "video.lipsync",
+      "provider": "phosphene",
+      "default": true,
+      "family": "ltx-2.5"
+    },
+    "acestep-1.5-turbo": {
+      "kind": "audio.music",
+      "provider": "acestep",
+      "default": true,
+      "family": "acestep-1.5"
+    },
+    "stable-audio-3-medium": {
+      "kind": "audio.sfx",
+      "provider": "comfy",
+      "default": true,
+      "family": "stable-audio-3"
+    },
+    "yue2-3b": {
+      "kind": "audio.music",
+      "provider": "phosphene",
+      "default": false,
+      "family": "yue2"
+    },
+    "yue2-cover": {
+      "kind": "audio.music",
+      "provider": "phosphene",
+      "default": false,
+      "family": "yue2"
+    },
+    "acestep-1.5-xl-sft": {
+      "kind": "audio.music",
+      "provider": "acestep",
+      "default": false,
+      "family": "acestep-1.5"
+    },
+    "cosyvoice3-0.5b": {
+      "kind": "audio.tts",
+      "provider": "cosyvoice",
+      "default": true,
+      "family": "cosyvoice3-0.5b",
+      "paths": {
+        "model_dir": {
+          "path": "~/models/cosyvoice3/Fun-CosyVoice3-0.5B",
+          "exists": true
+        }
+      }
+    },
+    "cosyvoice2-0.5b": {
+      "kind": "audio.tts",
+      "provider": "cosyvoice",
+      "default": false,
+      "family": "cosyvoice2-0.5b"
+    },
+    "say-macos": {
+      "kind": "audio.tts",
+      "provider": "say",
+      "default": false,
+      "family": "say-macos"
+    },
+    "demucs-htdemucs": {
+      "kind": "audio.separate",
+      "provider": "demucs",
+      "default": true,
+      "family": "demucs-htdemucs"
+    },
+    "seed-vc-v2": {
+      "kind": "audio.convert",
+      "provider": "seedvc",
+      "default": true,
+      "family": "seed-vc-v2"
+    },
+    "seed-vc": {
+      "kind": "audio.convert",
+      "provider": "seedvc",
+      "default": false,
+      "family": "seed-vc"
+    },
+    "llm-story": {
+      "kind": "text.story",
+      "provider": "llm",
+      "default": true,
+      "family": "llm-story"
+    },
+    "llm-script": {
+      "kind": "text.script",
+      "provider": "llm",
+      "default": true,
+      "family": "llm-script"
+    },
+    "whisper-large-v3-turbo": {
+      "kind": "text.asr",
+      "provider": "whisper",
+      "default": true,
+      "family": "whisper-large-v3-turbo"
+    },
+    "minimax-h3": {
+      "kind": "video.av",
+      "provider": "h3",
+      "default": false,
+      "family": "minimax-h3"
+    },
+    "ffmpeg-assemble": {
+      "kind": "compose.assemble",
+      "provider": "ffmpeg",
+      "default": true,
+      "family": "ffmpeg-assemble"
+    },
+    "ffmpeg-deliver": {
+      "kind": "compose.deliver",
+      "provider": "delivery",
+      "default": true,
+      "family": "ffmpeg-deliver"
+    },
+    "flux2-klein-4b-lora-trainer": {
+      "kind": "train.lora",
+      "provider": "lora_train",
+      "default": true,
+      "family": "flux2-klein"
+    },
+    "krea2-raw-lora-trainer": {
+      "kind": "train.lora",
+      "provider": "lora_train",
+      "default": false,
+      "family": "krea2",
+      "paths": {
+        "base_model_dir": {
+          "path": "~/models/Krea-2-Raw",
+          "exists": true
+        }
+      }
+    },
+    "control-anchor": {
+      "kind": "image.generate",
+      "provider": "control-tools",
+      "default": false,
+      "family": "control"
+    },
+    "control-stitch": {
+      "kind": "compose.assemble",
+      "provider": "control-tools",
+      "default": false,
+      "family": "control"
+    },
+    "minimax-h3-video": {
+      "kind": "video.generate",
+      "provider": "h3",
+      "default": false,
+      "family": "minimax-h3"
+    },
+    "lustify-krea2-comfy": {
+      "kind": "image.generate",
+      "provider": "comfy",
+      "default": false,
+      "family": "krea2"
+    },
+    "z-image-turbo-comfy": {
+      "kind": "image.generate",
+      "provider": "comfy",
+      "default": false,
+      "family": "z-image"
+    },
+    "krea2-identity-edit-comfy": {
+      "kind": "image.edit",
+      "provider": "comfy",
+      "default": false,
+      "family": "krea2"
+    },
+    "krea2-turbo-comfy": {
+      "kind": "image.generate",
+      "provider": "comfy",
+      "default": false,
+      "family": "krea2"
+    },
+    "03-1_flux3_klein_-_guidance28-": {
+      "kind": "image.generate",
+      "provider": "comfy",
+      "default": false,
+      "family": "03-1_flux3_klein_-_guidance28-"
+    }
+  },
+  "comfy_workflows": {
+    "flux2-klein-4b-edit-comfy": {
+      "template": "flux2_klein_edit",
+      "present": true,
+      "missing_nodes": [],
+      "unavailable_files": [
+        "flux-2-klein-4b.safetensors"
+      ]
+    },
+    "stable-audio-3-medium": {
+      "template": "stable_audio_3",
+      "present": true,
+      "missing_nodes": [],
+      "unavailable_files": []
+    },
+    "lustify-krea2-comfy": {
+      "template": "lustify-krea2-comfy",
+      "present": true,
+      "missing_nodes": [],
+      "unavailable_files": []
+    },
+    "z-image-turbo-comfy": {
+      "template": "z-image-turbo-comfy",
+      "present": true,
+      "missing_nodes": [],
+      "unavailable_files": []
+    },
+    "krea2-identity-edit-comfy": {
+      "template": "krea2-identity-edit-comfy",
+      "present": true,
+      "missing_nodes": [],
+      "unavailable_files": []
+    },
+    "krea2-turbo-comfy": {
+      "template": "lustify-krea2-comfy",
+      "present": true,
+      "missing_nodes": [],
+      "unavailable_files": []
+    },
+    "03-1_flux3_klein_-_guidance28-": {
+      "template": "03-1_flux3_klein_-_guidance28-",
+      "present": true,
+      "missing_nodes": [],
+      "unavailable_files": [
+        "flux3-image-klein-bf16.safetensors"
+      ]
+    }
+  },
+  "phosphene_model_dirs": [
+    "ace_music",
+    "demucs",
+    "gemma-3-12b-it-4bit",
+    "gemma4-12b-ltx25-q4",
+    "hailuo-h3",
+    "loras",
+    "ltx-2.5-mlx-q4",
+    "ltx-2.5-mlx-q8",
+    "speech",
+    "tae",
+    "yue2",
+    "yue2-cover",
+    "yue2-loras"
+  ],
+  "scanned_at": "2026-12-23T10:33:57",
+  "phosphene": {
+    "base_available": true,
+    "base_missing": [],
+    "q8_available": true,
+    "q8_missing": [],
+    "running": false,
+    "paused": false,
+    "integrity_ok": true,
+    "music_available": true,
+    "cover_ready": true,
+    "adapter_health": "ok",
+    "q8_pack_available": true,
+    "q8_pack_missing": [],
+    "hq_addon_missing": [],
+    "hq_surface_missing": [],
+    "model_path_error": ""
+  },
+  "wiki_allowlist_moved_paths": {
+    "技能库/AI生成_模型与管线总表.md": "技能库/AIGC-音视频/AI生成_模型与管线总表.md",
+    "技能库/Story Agent 可选能力接入与实测记录.md": "技能库/Story Agent/Story Agent 可选能力接入与实测记录.md",
+    "技能库/本地大模型部署与能力分布表.md": "技能库/平台与工具/本地大模型部署与能力分布表.md",
+    "技能库/语音库_AISHELL3_使用说明.md": "技能库/平台与工具/语音库_AISHELL3_使用说明.md",
+    "技能库/LTX-2.5 长场景分段出片（Phosphene One Shot）.md": "技能库/AIGC-音视频/LTX-2.5 长场景分段出片（Phosphene One Shot）.md",
+    "技能库/H3本地CLI_h3.c用法.md": "技能库/AIGC-音视频/H3本地CLI_h3.c用法.md",
+    "技能库/AI微视频全流程（城市年轮实战）.md": "技能库/AIGC-音视频/AI微视频全流程（城市年轮实战）.md",
+    "技能库/LongCat-Avatar 卡加载与 HuggingFace 锁坑.md": "技能库/平台与工具/LongCat-Avatar 卡加载与 HuggingFace 锁坑.md",
+    "技能库/Mac视频生成·网传方案核验（MPS·GGUF·LoRA）.md": "技能库/AIGC-音视频/Mac视频生成·网传方案核验（MPS·GGUF·LoRA）.md",
+    "技能库/本地 AI 出歌实战（ACE-Step 1.5 + 换声纹）.md": "技能库/AIGC-音视频/本地 AI 出歌实战（ACE-Step 1.5 + 换声纹）.md",
+    "技能库/本地 AI 工具链清单.md": "技能库/平台与工具/本地 AI 工具链清单.md",
+    "技能库/本机模型能力矩阵.md": "技能库/平台与工具/本机模型能力矩阵.md",
+    "技能库/影音技术基础速查（编码·色彩·音频·图像）.md": "技能库/基础速查/影音技术基础速查（编码·色彩·音频·图像）.md",
+    "技能库/艺术侧速查（乐理·图像艺术·影视语言）.md": "技能库/基础速查/艺术侧速查（乐理·图像艺术·影视语言）.md",
+    "技能库/音视频工具矩阵.md": "技能库/AIGC-音视频/音视频工具矩阵.md",
+    "技能库/音视频资产全景_MEDIA.md": "技能库/AIGC-音视频/音视频资产全景_MEDIA.md",
+    "项目库/AI 音视频生态巡检.md": "项目库/AIGC创作/AI 音视频生态巡检.md",
+    "项目库/ACE-Step XL SFT 人声经验总结.md": "项目库/AIGC创作/ACE-Step XL SFT 人声经验总结.md",
+    "项目库/ACE-Step 1.5 XL SFT ComfyUI 工作流.md": "项目库/AIGC创作/ACE-Step 1.5 XL SFT ComfyUI 工作流.md",
+    "项目库/MRT2 音乐生成器.md": "项目库/AIGC创作/MRT2 音乐生成器.md",
+    "项目库/[AI] 2026-10-11 工作沉淀（手册·换声·PDF·LoRA）.md": "项目库/AIGC创作/[AI] 2026-10-11 工作沉淀（手册·换声·PDF·LoRA）.md",
+    "技能库/NSFW出图配置_Lustify与LoRA选型.md": "技能库/AIGC-图像/NSFW出图配置_Lustify与LoRA选型.md",
+    "技能库/NSFW提示词范例_Civitai（Lustify Krea Turbo）.md": "技能库/AIGC-图像/NSFW提示词范例_Civitai（Lustify Krea Turbo）.md",
+    "技能库/成人向LTX视频管线_校验版.md": "技能库/AIGC-音视频/成人向LTX视频管线_校验版.md",
+    "技能库/成人向与分集内容创作_技术选型与合规边界.md": "技能库/AIGC-音视频/成人向与分集内容创作_技术选型与合规边界.md"
+  },
+  "wiki_unresolved_paths": [],
+  "service_model_catalogs": {
+    "acestep": [
+      "acestep/acestep-v15-turbo"
+    ],
+    "omlx": [
+      "Qwen4-35B-A3B-Uncensored-oQ6e-mtp",
+      "Qwen4-35B-A3B-oQ6e-mtp"
+    ],
+    "ollama": [
+      "gemma4:26b",
+      "nomic-embed-text:latest"
+    ]
+  },
+  "acestep_inventory": {
+    "models": [
+      {
+        "name": "acestep-v15-turbo",
+        "is_default": true,
+        "is_loaded": true
+      }
+    ],
+    "default_model": "acestep-v15-turbo",
+    "lm_models": [
+      {
+        "name": "acestep-5Hz-lm-0.6B",
+        "is_loaded": false
+      },
+      {
+        "name": "acestep-5Hz-lm-1.7B",
+        "is_loaded": true
+      },
+      {
+        "name": "acestep-5Hz-lm-4B",
+        "is_loaded": false
+      }
+    ],
+    "loaded_lm_model": "acestep-5Hz-lm-1.7B",
+    "llm_initialized": true
+  }
+}

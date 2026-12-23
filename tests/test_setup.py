@@ -139,7 +139,7 @@ def test_partial_install_without_video_is_ready_for_stills_but_not_for_full(mach
     full = build_report(s, profile="full", probe=machine.probe())
     assert not full.ready
     assert {c.name for c in full.components if c.need == "required" and c.state in ("missing", "partial")} == {
-        "acestep_runtime", "acestep_weights", "pinokio", "phosphene"}
+        "acestep_runtime", "acestep_weights", "phosphene"}
     assert full.component("acestep_weights").blocked_by == ("acestep_runtime",)
 
 

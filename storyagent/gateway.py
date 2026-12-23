@@ -370,7 +370,8 @@ def main() -> None:
         print(_message("gateway.cli.installed", path=install_login(root, home, host, port)), flush=True)
         return
     backend = Backend(root, home)
-    server = Gateway((host, port), backend, public_hosts=public_hosts)  # bind before launching anything; no duplicate supervisor
+    # Bind before launching anything; no duplicate supervisor.
+    server = Gateway((host, port), backend, public_hosts=public_hosts)
     def terminate(*_: Any) -> None:
         raise KeyboardInterrupt
 

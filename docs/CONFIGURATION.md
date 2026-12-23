@@ -74,3 +74,19 @@ A project can switch compliance off or on regardless of the global value; unspec
 接入你自己的工具(ComfyUI 工作流、命令行、HTTP 服务、插件):见 [CONNECTORS.md](CONNECTORS.md)。
 
 The optional [oMLX/Qwen4 local default profile](examples/omlx/README.md) documents declared model catalogs, lazy loading and the one-time local inventory rescan boundary.
+
+
+### Standalone Phosphene and ComfyUI
+
+Phosphene opens with `open -a Phosphene`; Pinokio is not required. The packaged fallback endpoint is
+`http://127.0.0.1:8930`. With `services.phosphene.discovery_dir = "~/.phosphene/servers"`, health probes,
+the launch screen, control tools and existing HTTP adapter clients follow the standalone app's current port.
+Only local `mac-app` records with a live PID and a canonical loopback URL are accepted. The configured endpoint
+is used if no valid announcement exists; a health probe still has to succeed before the service is ready.
+Explicit environment URLs always win. A runtime URL override also pins the address unless that same runtime
+service block explicitly sets `discovery_dir`. An empty `discovery_dir` disables discovery.
+
+ComfyUI starts through `launch.comfy` in its own Python environment (default checkout:
+`~/myworkspace/ComfyUI`). Input/output folders remain `~/ComfyUI-Shared/input` and
+`~/ComfyUI-Shared/output`; set `cwd` and `argv` for another installation. Opening either service does not submit
+a generation job. A server being online does not verify a workflow's weights or output quality.

@@ -477,8 +477,11 @@ license = "GPL-3.0"
 url = "https://www.comfy.org/download"
 health = ["comfy"]
 [[components.comfyui.detect]]
-kind = "app"
-names = ["Comfy Desktop.app", "ComfyUI.app"]
+kind = "path"
+ref = "launch:comfy.cwd"
+sub = "main.py"
+is = "file"
+label = "ComfyUI standalone server"
 [[components.comfyui.steps]]
 kind = "manual"
 note_key = "setup.step.comfyui"
@@ -521,44 +524,26 @@ kind = "manual"
 note_key = "setup.step.klein_distilled_models"
 show = "checkpoints/flux-2-klein-4b.safetensors + text_encoders/qwen_3_4b.safetensors + vae/flux2-vae.safetensors"
 
-# -- video: Pinokio + Phosphene (LTX-2.5) --------------------------------------------------------------------------------
-[components.pinokio]
-capability = "video"
-size_gib = 0.4
-measured = true
-license = "MIT"
-url = "https://pinokio.computer"
-[[components.pinokio.detect]]
-kind = "app"
-names = ["Pinokio.app"]
-[[components.pinokio.steps]]
-kind = "manual"
-note_key = "setup.step.pinokio"
-show = "https://pinokio.computer"
-
+# -- video: standalone Phosphene (LTX-2.5) -------------------------------------------------------------------------------
 [components.phosphene]
 capability = "video"
 size_gib = 27.5
 license = "MIT (panel); LTX-2.x Community License (model)"
 url = "https://github.com/mrbizarro/Phosphene"
 health = ["phosphene"]
-after = ["pinokio"]
+[[components.phosphene.detect]]
+kind = "app"
+names = ["Phosphene.app"]
 [[components.phosphene.detect]]
 kind = "path"
-ref = "raw:~/pinokio/api/phosphene"
-sub = "mlx_ltx_panel.py"
-is = "file"
-label = "Phosphene (Pinokio)"
-[[components.phosphene.detect]]
-kind = "path"
-ref = "raw:~/pinokio/api/phosphene"
-sub = "mlx_models/ltx-2.5-mlx-q4"
+ref = "raw:~/Library/Application Support/Phosphene/models"
+sub = "ltx-2.5-mlx-q4"
 is = "dir"
 label = "LTX-2.5 q4 weights"
 [[components.phosphene.steps]]
 kind = "manual"
 note_key = "setup.step.phosphene"
-show = "Pinokio > Discover > Download from URL > https://github.com/mrbizarro/phosphene > Install"
+show = "https://github.com/mrbizarro/Phosphene"
 
 # -- optional: Seed-VC voice conversion ----------------------------------------------------------------------------------
 [components.seedvc_runtime]

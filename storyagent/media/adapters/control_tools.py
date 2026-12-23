@@ -45,7 +45,7 @@ class ControlToolsAdapter(SubprocessAdapter):
             "ffmpeg": str(find_tool(ctx.settings, "ffmpeg")),
             "ffprobe": str(find_tool(ctx.settings, "ffprobe")),
             "out": str(ctx.work_dir),
-            "service": ctx.settings.service("phosphene").url,
+            "service": ctx.settings.service("phosphene").endpoint,
         }
         path = ctx.work_dir / "config.json"
         path.write_text(json.dumps(config))

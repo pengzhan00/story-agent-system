@@ -26,7 +26,7 @@
 |---|---|---|
 | `story` | 基础 + 语言模型(Ollama + gemma4:31b) | 只写故事/剧本/分镜计划 |
 | `stills` | story + 图片(FLUX.2 klein)+ 配音(CosyVoice 3);建议再装 whisper、ACE-Step 配乐、ComfyUI 音效 | **图+配音、没有视频**:镜头是关键帧加缓慢运镜。引导会把方案的 `video_share` 写成 0、从 `requires` 里去掉 phosphene,体检和生产计划都不再要求视频 |
-| `full` | stills 必需 + ACE-Step + Pinokio/Phosphene(LTX-2.5);建议 whisper、音效 | **同参考机**,能做出项目 3 那样的整集 |
+| `full` | stills 必需 + ACE-Step + 独立 Phosphene(LTX-2.5);建议 whisper、音效 | **同参考机**,能做出项目 3 那样的整集 |
 | `everything` | full + whisper、音效 + 快速关键帧(klein 蒸馏版)+ Seed-VC | 全家桶;H3、Draw Things 仍是可选 |
 
 任何方案都可以用 `--with 能力,能力` 把某个可选部分算成必需(例如 `--with voice_convert`),能力名见 `setup.toml` 的 `[capabilities.*]`。
@@ -88,8 +88,7 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e '.[de
 | comfy | ComfyUI(Comfy Desktop)✋ | 从 comfy.org 下载安装,打开一次(端口 8188) | ~5 GiB | GPL-3.0 |
 | sfx | Stable Audio 3 ✋ | 把 `stable_audio_3_medium.safetensors`(checkpoints)和 `t5gemma_b_b_ul2.safetensors`(text_encoders)放进 ComfyUI 模型目录;链接在 ComfyUI 模板浏览器(Audio) | **9.7 GiB** | Stability AI Community(年收入门槛内可商用,需署名) |
 | keyframe_fast | klein 蒸馏版 ✋(可选) | `flux-2-klein-4b.safetensors`、`qwen_3_4b.safetensors`、`flux2-vae.safetensors` 放进 ComfyUI 模型目录 | 15 GiB | Apache-2.0 |
-| video | Pinokio ✋ | pinokio.computer 下载应用 | 0.4 GiB | MIT |
-| video | Phosphene + LTX-2.5 ✋ | Pinokio → Discover → Download from URL → `https://github.com/mrbizarro/phosphene` → Install;装完在 Pinokio 里点 Start(端口 8198) | **~27.5 GiB**(+后台 ~10.7) | MIT(面板);LTX-2.x Community License(模型,年收入门槛内免费商用) |
+| video | Phosphene + LTX-2.5 ✋ | 安装独立 Phosphene.app，在应用内完成初始化；API 地址与 services.phosphene.url 一致（默认 8930） | 权重容量以应用安装计划为准 | MIT(面板);LTX-2.x Community License(模型) |
 | voice_convert | Seed-VC(可选) | 代码 + `uv venv --python 3.11` + `-r storyagent/setup/recipes/seedvc-venv.txt`;✋ 检查点 `ar_base.pth`/`cfm_small.pth`;HuBERT、BigVGAN 用 `hf download` | ~1.7 + 3.7 GiB | 代码 GPL-3.0(独立进程运行);权重条款未核实 |
 | h3 | MiniMax H3(可选) | `git clone https://github.com/antirez/h3.c.git`;`make`;权重 `hf download MiniMaxAI/MiniMax-H3` | **196 GiB** | 代码 MIT;权重 MiniMax H3 社区许可(**地域限制:欧盟/英国/韩国/美国除外;商用需署名**) |
 | drawthings | Draw Things(可选,受限内容方案) ✋ | App Store 安装;设置 → Advanced → API Server 打开 | 0.3 GiB | 见应用条款 |
@@ -107,12 +106,12 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e '.[de
 ### 步骤 4 启动、体检
 
 ```bash
-.venv/bin/python -m storyagent ops launch --all        # 启动 [launch.*] 里列出且 bulk 的服务(Ollama、ACE-Step、打开 Pinokio);只启动、不停止
+.venv/bin/python -m storyagent ops launch --all        # 启动 [launch.*] 里列出且 bulk 的服务(Ollama、ACE-Step、打开 Phosphene);只启动、不停止
 .venv/bin/python -m storyagent setup verify --profile full       # = media healthcheck,方案需要的算必需项;退出码 0 = 都可用
 scripts/start.sh                                       # worker + 网页服务(端口见 [api]);也是重启守护,之后可在网页「系统」页「更新并重启」
 ```
 
-`setup verify --start` 会先替你启动方案需要且在 `[launch.*]` 里列出的服务(同样只启动)。Phosphene 要在 Pinokio 里点 Start;ComfyUI 要自己打开;这两个系统不会替你启动。
+`setup verify --start` 会启动方案需要且在 `[launch.*]` 中登记的服务。Phosphene 直接打开独立应用；ComfyUI 使用 `launch.comfy.cwd` 下的 Python 服务。两者不再依赖 Pinokio。
 
 ### 步骤 5 做第一集
 
@@ -125,8 +124,8 @@ scripts/start.sh                                       # worker + 网页服务(�
 | Homebrew、Xcode 命令行工具 | 要管理员密码 / 图形安装窗口 |
 | Hugging Face 登录与接受模型条款 | 令牌只能你自己粘贴;条款要你本人接受 |
 | 声线素材(参考录音 + 同意) | 版权/肖像权由你负责;系统只记录同意。参考机用 AISHELL-3 说话人(Apache-2.0);仅测试可用 macOS `say` 生成合成声线 |
-| ComfyUI、Pinokio、Draw Things | 图形应用:自己安装、自己打开(系统不启动它们:ComfyUI/Draw Things 不在 `[launch]` 里;Pinokio 由启动台「打开应用」) |
-| Phosphene 安装与 Start | 在 Pinokio 里完成;权重由 Pinokio 的安装流程下载,在那里确认 |
+| ComfyUI、Phosphene、Draw Things | 自行安装后可从服务页启动；ComfyUI 使用独立 Python 环境，Phosphene/Draw Things 打开 macOS 应用 |
+| Phosphene 安装与模型 | 在独立应用内完成；权重下载由用户在应用内确认。服务启动不等于加载模型 |
 | ComfyUI 的音效/蒸馏关键帧模型 | 下载链接和许可在 ComfyUI 的模板里,文件名必须与 `setup.toml` 一致(本仓库没记录这两个模型的仓库地址,所以不替你猜) |
 | Seed-VC 检查点 | 同上:先读权重条款 |
 | 许可确认 | LTX-2.x、Stable Audio 3、MiniMax H3、FLUX 等的条款随模型页变化,以你下载时的页面为准 |
@@ -167,7 +166,7 @@ scripts/start.sh                                       # worker + 网页服务(�
 
 已验证(自动测试,假环境:空 HOME + 只含桩程序的 PATH + 预设的命令输出/服务应答):清单自洽;空机器全缺并给出解析好的步骤;完整机器各方案就绪;部分安装(无视频/无音乐等);各类检测(ffmpeg 无 libass、Ollama 模型、ComfyUI 文件已知/未知、HF 缓存);`--root` 改路径后写出的配置能被真正的加载器读回并让检测通过;无视频方案的 `video_share = 0` 确实让分镜不选视频;配置写入的备份、校验、拒绝坏配置;`run` 的确认/拒绝/argv 列表;API 与网页。**另外**在参考机本身上(只读)跑了检测:除了沙盒里本来就没有的网页构建、数据库、声线外,30 个组件里被检测为已就绪的与实情一致。
 
-**只能在真新机器上验证**:各 `brew install` / `uv tool install` / `git clone` / `uv pip install -r recipes/...` 在干净系统上是否一路成功(尤其 CosyVoice 的 pynini 与整套固定版本);各 `hf download` 仓库名与登录要求;`ollama pull`;Pinokio 安装 Phosphene 的流程;ComfyUI 模型放置后 `/object_info` 能否看到;`ffmpeg-full` 路径写入后的字幕烧录;从「引导全绿」到真正出一集的端到端耗时。
+**只能在真新机器上验证**:各 `brew install` / `uv tool install` / `git clone` / `uv pip install -r recipes/...` 在干净系统上是否一路成功(尤其 CosyVoice 的 pynini 与整套固定版本);各 `hf download` 仓库名与登录要求;`ollama pull`;独立 Phosphene 应用的安装流程;ComfyUI 模型放置后 `/object_info` 能否看到;`ffmpeg-full` 路径写入后的字幕烧录;从「引导全绿」到真正出一集的端到端耗时。
 
 ## 10. 速查
 

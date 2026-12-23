@@ -23,9 +23,12 @@ class ServiceClient:
 
     def __init__(self, service: ServiceConfig, session: requests.Session | None = None, timeout: float = 30.0) -> None:
         self.service = service
-        self.base = service.url.rstrip("/")
         self.session = session or requests.Session()
         self.timeout = timeout
+
+    @property
+    def base(self) -> str:
+        return self.service.endpoint.rstrip("/")
 
     def url(self, path: str) -> str:
         return path if path.startswith("http") else self.base + path

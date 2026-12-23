@@ -63,10 +63,18 @@ class ServiceConfig:
     health_path: str = "/"
     probe_only: bool = False
     enabled: bool = True
+    discovery_dir: str = ""
+
+    @property
+    def endpoint(self) -> str:
+        if self.name == "phosphene" and self.enabled:
+            from .service_discovery import phosphene_url
+            return phosphene_url(self.url, self.discovery_dir)
+        return self.url
 
     @property
     def health_url(self) -> str:
-        return self.url.rstrip("/") + self.health_path
+        return self.endpoint.rstrip("/") + self.health_path
 
 
 @dataclass(frozen=True)
@@ -772,20 +780,21 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         Path(env[ENV_CONFIG_DIR]).expanduser() if env.get(ENV_CONFIG_DIR) else home / "config"
     )
 
-    merged = {
-        name: deep_merge(_read_default(name), _read_override(config_dir, name))
-        for name in _CONFIG_FILES
-    }
+    overrides = {name: _read_override(config_dir, name) for name in _CONFIG_FILES}
+    merged = {name: deep_merge(_read_default(name), overrides[name]) for name in _CONFIG_FILES}
 
     services: dict[str, ServiceConfig] = {}
     for name, spec in merged["services"].get("services", {}).items():
         url = env.get(f"STORY_AGENT_{name.upper()}_URL") or spec["url"]
+        local = overrides["services"].get("services", {}).get(name, {})
+        pinned = env.get(f"STORY_AGENT_{name.upper()}_URL") or ("url" in local and "discovery_dir" not in local)
         services[name] = ServiceConfig(
             name=name,
             url=url.rstrip("/"),
             health_path=spec.get("health_path", "/"),
             probe_only=bool(spec.get("probe_only", False)),
             enabled=bool(spec.get("enabled", True)),
+            discovery_dir="" if pinned else str(spec.get("discovery_dir", "")),
         )
 
     models_raw = merged["models"]

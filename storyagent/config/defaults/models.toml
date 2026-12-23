@@ -364,6 +364,29 @@ precision = "8bit"
 [models."yue2-3b".tiers.draft]
 music_quality = "draft"
 
+# Explicit source-audio cover option; never changes the music default.
+[models."yue2-cover"]
+kind = "audio.music"
+provider = "phosphene"
+version = "yue2-3b-mlx"
+family = "yue2"
+heavy = true
+est_memory_gib = 12
+license_tag = "yue2-cc-by-nc-4.0"
+commercial_ok = false
+attribution = "Generated with YuE2 by Multimodal Art Projection"
+prompt_profile = "natural_en"
+timeout_sec = 1800
+[models."yue2-cover".params]
+music_task = "cover"
+music_cover_task = "full"
+duration = 360
+music_quality = "final"
+score_mode = "full"
+precision = "8bit"
+[models."yue2-cover".tiers.draft]
+music_quality = "draft"
+
 [models."acestep-1.5-xl-sft"]
 kind = "audio.music"
 provider = "acestep"
