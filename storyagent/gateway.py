@@ -184,10 +184,13 @@ class Backend:
 class Gateway(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address: tuple[str, int], backend: Backend) -> None:
+    def __init__(self, address: tuple[str, int], backend: Backend, *,
+                 public_hosts: Sequence[str] = ()) -> None:
         if address[0] not in {"127.0.0.1", "localhost"}:
             raise ValueError("the startup gateway must listen on loopback; use --backend-only for a LAN API")
         self.backend = backend
+        # Extra Host names accepted from a local reverse proxy (Tailscale serve). Still loopback-only binding.
+        self.public_hosts = frozenset(str(h).strip().lower() for h in public_hosts if str(h).strip())
         super().__init__(address, Handler)
 
 
@@ -198,11 +201,18 @@ class Handler(BaseHTTPRequestHandler):
         pass  # backend log and state describe failures; never log cookies or startup tokens
 
     def _local(self) -> bool:
+        if self.client_address[0] != "127.0.0.1":
+            return False
+        host = self.headers.get("Host", "").lower()
         port = self.server.server_port
-        hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
-        if port == 80:
-            hosts |= {"localhost", "127.0.0.1"}
-        return self.client_address[0] == "127.0.0.1" and self.headers.get("Host", "") in hosts
+        if host in {f"localhost:{port}", f"127.0.0.1:{port}"} or (port == 80 and host in {"localhost", "127.0.0.1"}):
+            return True
+        # A local reverse proxy (Tailscale serve, tailnet only) keeps its own Host name; accept only listed ones.
+        return host.split(":", 1)[0] in self.server.public_hosts
+
+    def _same_origin(self) -> bool:
+        host = self.headers.get("Host", "")
+        return self.headers.get("Origin", "") in {f"http://{host}", f"https://{host}"}
 
     def _send(self, code: int, data: bytes, content_type: str) -> None:
         self.send_response(code)
@@ -221,10 +231,8 @@ class Handler(BaseHTTPRequestHandler):
     def _control(self) -> None:
         path = self.path.split("?", 1)[0]
         if self.command == "POST" and path in {"/__launcher/start", "/__launcher/stop", "/__launcher/install-login"}:
-            origin = self.headers.get("Origin", "")
-            expected = f"http://{self.headers.get('Host', '')}"
             token = self.headers.get("X-StoryAgent-Launch", "")
-            if origin != expected or not hmac.compare_digest(token, self.server.backend.token):
+            if not self._same_origin() or not hmac.compare_digest(token, self.server.backend.token):
                 self._json(403, {"error": "forbidden"})
             elif self.headers.get("Content-Length", "0") != "0" or self.headers.get("Transfer-Encoding"):
                 self._json(400, {"error": "unexpected_body"})
@@ -344,9 +352,14 @@ def main() -> None:
     config = Path(os.environ.get("STORY_AGENT_CONFIG_DIR", str(home / "config"))).expanduser()
     try:
         # A broken model/LLM configuration must not take down the startup page itself.
-        api = tomllib.loads((config / "services.toml").read_text()).get("api", {})
+        services = tomllib.loads((config / "services.toml").read_text())
+        api = services.get("api", {})
+        gateway_conf = services.get("gateway", {})
+        public_hosts = gateway_conf.get("public_hosts", [])
+        if not isinstance(public_hosts, list) or not all(isinstance(h, str) for h in public_hosts):
+            public_hosts = []
     except (OSError, ValueError):
-        api = {}
+        api, public_hosts = {}, []
     host = args.host or api.get("host", "127.0.0.1")
     port = args.port if args.port is not None else int(api.get("port", 8765))
     if args.install_login:
@@ -357,7 +370,7 @@ def main() -> None:
         print(_message("gateway.cli.installed", path=install_login(root, home, host, port)), flush=True)
         return
     backend = Backend(root, home)
-    server = Gateway((host, port), backend)  # bind before launching anything; no duplicate supervisor
+    server = Gateway((host, port), backend, public_hosts=public_hosts)  # bind before launching anything; no duplicate supervisor
     def terminate(*_: Any) -> None:
         raise KeyboardInterrupt
 

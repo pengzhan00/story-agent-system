@@ -168,6 +168,37 @@ def test_gateway_never_exposes_process_controls_to_the_lan(tmp_path: Path) -> No
         Gateway(("0.0.0.0", 0), Backend(tmp_path, tmp_path))
 
 
+def test_tailnet_reverse_proxy_host_is_allowed_without_opening_the_gateway(tmp_path: Path) -> None:
+    """Tailscale serve 从 127.0.0.1 转发但保留自己的 Host：只放行显式列出的域名，其它照旧 403。"""
+    fake = tmp_path / "fake.py"
+    fake.write_text(FAKE)
+    backend = Backend(tmp_path, tmp_path / "data",
+                      command=lambda port: [sys.executable, str(fake), str(port), str(tmp_path / "starts")])
+    server = Gateway(("127.0.0.1", 0), backend, public_hosts=["Pengzhan-Mac.tailnet.ts.net"])
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    host = "pengzhan-mac.tailnet.ts.net"
+    try:
+        assert request(server, "/", headers={"Host": host})[0] == 200
+        assert request(server, "/", headers={"Host": f"{host}:443"})[0] == 200
+        assert request(server, "/__launcher/boot", headers={"Host": host})[0] == 200
+        assert request(server, "/", headers={"Host": "evil.example"})[0] == 403
+        assert request(server, "/", headers={"Host": f"{host}.evil.example"})[0] == 403
+        https = {"Host": host, "Origin": f"https://{host}", "X-StoryAgent-Launch": backend.token}
+        assert request(server, "/__launcher/start", "POST", https)[0] == 202
+        ready(backend)
+        assert request(server, "/api/private", headers={"Host": host})[0] == 401
+        # keep same-origin rule for control posts
+        assert request(server, "/__launcher/start", "POST", {**https, "Origin": "https://evil.example"})[0] == 403
+        assert request(server, "/__launcher/start", "POST", {**https, "Origin": "javascript:alert(1)"})[0] == 403
+        assert request(server, "/__launcher/start", "POST", {**https, "Origin": f"http://{host}"})[0] == 202
+    finally:
+        server.shutdown()
+        server.server_close()
+        backend.close()
+        thread.join(timeout=5)
+
+
 def test_login_installation_is_idle_and_preserves_absolute_argv(tmp_path: Path, monkeypatch) -> None:
     import plistlib
 
